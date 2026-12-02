@@ -24,8 +24,7 @@ DSP approximations where hardware characteristics remain unresolved.
   plus an initialization patch
   ([panel settings and usage](docs/Factory-presets.md))
 - User XML presets, XML import, and DAW session state
-- Hardware-inspired panel with standard iPlug2 controls, optional on-screen keyboard,
-  PC-keyboard playing and output scope
+- Hardware-inspired panel with standard iPlug2 controls and an output scope
 - Standalone audio/MIDI device preferences
 - Four-times internal processing with a linear-phase FIR output converter
 
