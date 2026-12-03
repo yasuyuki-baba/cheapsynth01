@@ -23,7 +23,7 @@ The filter behavior introduced in 0.5.1 is retained. See the
 ## Platforms and validation
 
 - Windows: standalone APP, VST3 and CLAP.
-- macOS: standalone APP, VST3, AUv2 and CLAP (macOS 10.15 or later).
+- macOS: standalone APP, VST3, AUv2 and CLAP (minimum deployment target: macOS 11.0; not tested on 11.0).
 - Linux (experimental): standalone APP, VST3 and CLAP; Ubuntu 24.04 x86_64,
   X11 and OpenGL. Native Wayland and other distributions are not validated.
 
