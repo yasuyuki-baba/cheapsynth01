@@ -4,6 +4,8 @@
 #include "cs01synth/SynthConstants.h"
 #include "cs01synth/WaveformStrategies.h"
 
+#include <limits>
+
 // Provisional waveform transfer model, not a gate-level YM10150 reconstruction.
 // Waveform strategies supply empirical shaping; MIDI state and oversampling
 // remain outside this model. Phase is explicit to preserve existing behavior.
@@ -12,11 +14,7 @@ class YM10150 {
     YM10150();
     void reset();
     void selectWaveform(Waveform waveform);
-    float generateWaveform(float masterSquare, float phase, float increment, float sampleRate,
-                           cs01::Oscillator& pwmLfo);
-    float generateMasterSquareWave(float pitch, float sampleRate, float& phase,
-                                   float& increment) const;
-    float shapeOutput(float value) const;
+    float generateSample(float pitch, float sampleRate, float& phase, cs01::Oscillator& pwmLfo);
 
    private:
     IWaveformStrategy* strategyFor(Waveform waveform) noexcept;
@@ -28,4 +26,9 @@ class YM10150 {
     IWaveformStrategy* selected = &sawtooth;
     Waveform previous = Waveform::Sawtooth;
     float previousSample = 0.0f;
+    float previousPitch = std::numeric_limits<float>::quiet_NaN();
+    float previousSampleRate = 0.f;
+    float cachedIncrement = 0.f;
+    bool needsMasterSquare = true;
+    bool needsMasterAmplitude = false;
 };

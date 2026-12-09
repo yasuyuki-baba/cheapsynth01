@@ -82,13 +82,19 @@ class UiNoteBridge {
         const auto level =
             velocity > 0 ? static_cast<unsigned>(std::clamp(velocity, 1, 127)) : value >> 8;
         desired[note].store(owners ? owners | (level << 8) : 0, std::memory_order_release);
+        needsRefresh.store(true, std::memory_order_release);
     }
     void releaseAll() {
         for (auto& value : desired)
             value.store(0, std::memory_order_release);
+        needsRefresh.store(true, std::memory_order_release);
     }
     template <typename Send>
     void consume(Send send) {
+        if (!needsRefresh.load(std::memory_order_relaxed))
+            return;
+        // Clear before reading the notes so an overlapping UI write schedules another scan.
+        needsRefresh.exchange(false, std::memory_order_acquire);
         for (unsigned note = 0; note < 128; ++note) {
             const auto value = desired[note].load(std::memory_order_acquire);
             if (value && !applied[note])
@@ -100,12 +106,13 @@ class UiNoteBridge {
         }
     }
     void publishExternal(const std::bitset<128>& notes) {
-        for (unsigned word = 0; word < 4; ++word) {
-            uint32_t bits = 0;
-            for (unsigned bit = 0; bit < 32; ++bit)
-                bits |= static_cast<uint32_t>(notes[word * 32 + bit]) << bit;
-            external[word].store(bits, std::memory_order_release);
-        }
+        const std::bitset<128> lowMask{UINT64_MAX};
+        const auto low = (notes & lowMask).to_ullong();
+        const auto high = (notes >> 64).to_ullong();
+        external[0].store(static_cast<uint32_t>(low), std::memory_order_release);
+        external[1].store(static_cast<uint32_t>(low >> 32), std::memory_order_release);
+        external[2].store(static_cast<uint32_t>(high), std::memory_order_release);
+        external[3].store(static_cast<uint32_t>(high >> 32), std::memory_order_release);
     }
     bool displayed(int note) const {
         return desired[note].load(std::memory_order_acquire) != 0 ||
@@ -115,10 +122,13 @@ class UiNoteBridge {
     // notes will be re-established at a subsequent consume, without cross-thread writes.
     void resetAudio() {
         applied.fill(0);
+        needsRefresh.store(true, std::memory_order_release);
     }
 
    private:
     static_assert(std::atomic<unsigned>::is_always_lock_free);
+    static_assert(std::atomic<bool>::is_always_lock_free);
+    std::atomic<bool> needsRefresh{false};
     std::array<std::atomic<unsigned>, 128> desired{};
     std::array<unsigned, 128> applied{};
     std::array<std::atomic<uint32_t>, 4> external{};

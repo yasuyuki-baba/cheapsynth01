@@ -21,6 +21,10 @@ void CS01IIVCFCircuit::setCutoffFrequency(float frequency) {
 }
 
 void CS01IIVCFCircuit::setResonance(float resonance) {
+    resonance = std::isfinite(resonance) ? std::clamp(resonance, 0.0f, 1.0f) : 0.0f;
+    if (resonance == appliedResonance)
+        return;
+    appliedResonance = resonance;
     model.setFeedback(cs01::ModernVCFCircuitSettings::playingFeedback(resonance),
                       cs01::ModernVCFCircuitSettings::feedbackLimiting(resonance));
 }

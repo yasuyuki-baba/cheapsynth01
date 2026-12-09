@@ -26,6 +26,35 @@ truncated XML rejection. Two independent filter model suites check numerical beh
 Native editor interaction, DAW automation, plugin scanning, AU validation and
 host latency compensation still need testing on Windows/macOS.
 
+## Output FIR benchmark
+
+Configure a Release core build and build the optional benchmark target:
+
+```sh
+cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release -DBUILD_PLUGINS=OFF -DBUILD_TESTING=OFF
+cmake --build build-perf --config Release --target CheapSynth01FirBenchmark
+./build-perf/CheapSynth01/core/CheapSynth01FirBenchmark
+```
+
+The executable reports median and p99 render times for 64-sample blocks at
+48 kHz, plus a checksum of the rendered samples. It compares the scalar FIR
+with the available SSE2, AVX2, and AArch64 NEON kernels at 4x and 16x. Oversampling OFF
+provides a no-FIR timing reference. The cases cover idle, both filters, maximum
+Modern resonance, cutoff modulation, all waveforms, noise, and block-boundary
+edits to cutoff, resonance, volume, and pitch with note-on and note-off. The
+benchmark runs the DSP core directly, so use a native host to measure complete
+audio callbacks.
+
+Products select AVX2 when supported by both the CPU and OS, SSE2 on other
+x86-64 systems, and NEON on AArch64 targets with Advanced SIMD. Other targets
+use the scalar FIR. The benchmark and tests can exercise individual kernels.
+SIMD kernels sum taps in four lanes using double precision. The different
+addition order can change the last bit of a rendered float sample relative to
+the scalar kernel.
+
+Use CMake's `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=ON` to compare Release
+builds with link-time optimization on a toolchain that supports it.
+
 ## Current coverage
 
 Use CTest discovery for the current case count. Native product builds additionally

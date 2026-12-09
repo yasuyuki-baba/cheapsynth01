@@ -1,4 +1,6 @@
 #pragma once
+#include "dsp/OutputFir.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -49,6 +51,7 @@ class Oscillator {
             step = (target - frequency) / remaining;
         else
             frequency = target;
+        updatePhaseIncrement();
     }
     void initialise(std::function<double(double)> f) {
         waveform = std::move(f);
@@ -60,6 +63,7 @@ class Oscillator {
         if (immediate) {
             frequency = target;
             remaining = 0;
+            updatePhaseIncrement();
         } else {
             remaining = std::max(1, static_cast<int>(sampleRate * .05));
             step = (target - frequency) / remaining;
@@ -69,6 +73,7 @@ class Oscillator {
         phase = 0;
         frequency = target;
         remaining = 0;
+        updatePhaseIncrement();
     }
     double processSample(double input = 0) {
         const double out = input + waveform(phase - std::numbers::pi);
@@ -76,15 +81,24 @@ class Oscillator {
             frequency += step;
             if (--remaining == 0)
                 frequency = target;
+            updatePhaseIncrement();
         }
-        phase += 2 * std::numbers::pi * frequency / sampleRate;
-        phase -= 2 * std::numbers::pi * std::floor(phase / (2 * std::numbers::pi));
+        phase += phaseIncrement;
+        if (!(phase >= 0.0 && phase < fullTurn))
+            phase -= fullTurn * std::floor(phase / fullTurn);
         return out;
     }
 
    private:
+    static constexpr double fullTurn = 2 * std::numbers::pi;
+
+    void updatePhaseIncrement() {
+        phaseIncrement = fullTurn * frequency / sampleRate;
+    }
+
     std::function<double(double)> waveform = [](double p) { return std::sin(p); };
     double sampleRate = 44100, phase = 0, frequency = 440, target = 440, step = 0;
+    double phaseIncrement = fullTurn * frequency / sampleRate;
     int remaining = 0;
 };
 class Biquad {
@@ -132,7 +146,8 @@ class OutputConverter {
    public:
     static constexpr int factor = 4, taps = 129, latency = 16;
     static constexpr int maxStages = 4, maxTaps = 2 * latency * (1 << maxStages) + 1;
-    OutputConverter() {
+    explicit OutputConverter(OutputFir fir = OutputFir::Default)
+        : selectedFir(detail::selectOutputFir(fir)) {
         for (int stage = 1; stage <= maxStages; ++stage) {
             const int count = 2 * latency * (1 << stage) + 1;
             const double fc = .45 / (1 << stage);
@@ -160,29 +175,37 @@ class OutputConverter {
     int getFactor() const {
         return 1 << stages;
     }
+    OutputFir getFir() const {
+        return selectedFir.implementation;
+    }
     void reset() {
         history.fill(0);
         cursor = 0;
     }
     void push(float sample) {
-        history[cursor] = sample;
-        cursor = (cursor + 1) % activeTaps;
+        history[cursor++] = sample;
+        if (cursor == activeTaps)
+            cursor = 0;
     }
     float output() const {
         if (stages == 0)
             return history[cursor];
-        double result = 0;
-        int index = (cursor + activeTaps - 1) % activeTaps;
-        for (int i = 0; i < activeTaps; ++i) {
-            result += coefficients[stages][i] * history[index];
-            index = (index + activeTaps - 1) % activeTaps;
-        }
+        const auto& weights = coefficients[stages];
+        if (selectedFir.kernel)
+            return selectedFir.kernel(weights.data(), history.data(), activeTaps, cursor);
+        double result = 0.0;
+        int tap = 0;
+        for (int index = cursor - 1; index >= 0; --index)
+            result += weights[tap++] * history[index];
+        for (int index = activeTaps - 1; index >= cursor; --index)
+            result += weights[tap++] * history[index];
         return static_cast<float>(result);
     }
 
    private:
     std::array<std::array<double, maxTaps>, maxStages + 1> coefficients{};
     std::array<float, maxTaps> history{};
+    detail::OutputFirSelection selectedFir;
     int cursor = 0, stages = 2, activeTaps = taps;
 };
 struct EnvelopeSettings {

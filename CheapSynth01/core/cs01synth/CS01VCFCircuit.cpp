@@ -30,7 +30,10 @@ float CS01VCFCircuit::processSample(int channel, float sample) {
         return 0.0f;
     }
     model.setCutoffFrequency(cutoff);
-    model.setFeedback(cs01::OriginalVCFCircuitSettings::feedback(resonance));
+    if (resonance != appliedResonance) {
+        appliedResonance = resonance;
+        model.setFeedback(cs01::OriginalVCFCircuitSettings::feedback(resonance));
+    }
     const float output = model.processSample(sample);
     return output;
 }

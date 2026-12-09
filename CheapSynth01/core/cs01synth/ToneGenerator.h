@@ -34,16 +34,14 @@ class ToneGenerator : public ISoundGenerator {
 
     // Sound generation methods
     float getNextSample();
-    void setLfoValue(float lfoValue) override;
+    void setLfoValue(float value) override {
+        lfoValue = value;
+    }
     void setNote(int midiNoteNumber, bool isLegato);
     void setPitchBendSemitones(float bendInSemitones);
 
    private:
-    float generateVcoSampleFromMaster(float masterSquare);
     void calculateSlideParameters(int targetNote);
-
-    // Base waveform generation methods
-    float generateMasterSquareWave(float finalPitch);
 
     cs01::ParameterState& parameters;
 
@@ -61,7 +59,6 @@ class ToneGenerator : public ISoundGenerator {
     YM10150 waveformModel;
     float sampleRate = 44100.0f;
     float phase = 0.0f;
-    float phaseIncrement = 0.0f;
 
     // Cached Parameters
     float pitchOffset = 0.0f;
