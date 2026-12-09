@@ -390,6 +390,24 @@ TEST(ModernFilterRegressionTest, ResetAndDrivenModulationAreDeterministicAndBoun
         }
     }
 }
+TEST(ModernFilterRegressionTest, ReprepareAtNewRateUpdatesCutoffWithUnchangedControls) {
+    CS01IIVCFCircuit reused;
+    reused.prepare(48000);
+    reused.setCutoffFrequency(3200.f);
+    reused.setResonance(1.f);
+    for (int i = 0; i < 512; ++i)
+        reused.processSample(0, .2f * std::sin(i * .13f));
+    reused.prepare(192000);
+
+    CS01IIVCFCircuit fresh;
+    fresh.setCutoffFrequency(3200.f);
+    fresh.setResonance(1.f);
+    fresh.prepare(192000);
+    for (int i = 0; i < 1024; ++i) {
+        const float input = .2f * std::sin(i * .13f);
+        ASSERT_EQ(reused.processSample(0, input), fresh.processSample(0, input)) << "sample " << i;
+    }
+}
 TEST(ModernFilterRegressionTest, NonFiniteInputCannotPoisonFollowingSamples) {
     CS01IIVCFCircuit circuit;
     circuit.prepare(48000);

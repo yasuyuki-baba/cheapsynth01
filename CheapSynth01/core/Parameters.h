@@ -192,8 +192,9 @@ class ParameterState {
         uint64_t serial;
         if (!trySnapshot(snapshot, &serial))
             return false;
+        // Writers normalize values before publishing them to this snapshot.
         for (int i = 0; i < parameterCount; ++i)
-            destination.set(static_cast<Param>(i), snapshot[i]);
+            destination.values[i].store(snapshot[i], std::memory_order_release);
         destination.resetSerial.store(serial, std::memory_order_release);
         return true;
     }

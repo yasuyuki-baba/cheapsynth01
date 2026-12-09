@@ -3,6 +3,7 @@
 #include "ParameterSetup.h"
 #include "IPlug_include_in_plug_src.h"
 #include "IPlugPaths.h"
+#include <algorithm>
 #include <limits>
 #include <cstring>
 #include <cstdlib>
@@ -204,12 +205,20 @@ void CheapSynth01::ProcessBlock(sample**, sample** outputs, int frames) {
     }
     uiNotes.consume([this](auto message) { engine.handleUiMidi(message); });
     // Even an empty callback must apply events due at its block boundary.
-    midi.consumeThrough(0, [this](auto message) { engine.handleMidi(message); });
+    if (frames <= 0)
+        midi.consumeThrough(0, [this](auto message) { engine.handleMidi(message); });
+    const int connectedOutputs = NOutChansConnected();
+    sample* const mono = connectedOutputs > 0 ? outputs[0] : nullptr;
     for (int i = 0; i < frames; ++i) {
         midi.consumeThrough(i, [this](auto message) { engine.handleMidi(message); });
         const float output = engine.renderSample();
-        for (int channel = 0; channel < NOutChansConnected(); ++channel)
-            outputs[channel][i] = output;
+        if (mono)
+            mono[i] = output;
+    }
+    // Bulk copies let the standard library use the platform's vectorized copy.
+    for (int channel = 1; channel < connectedOutputs && frames > 0; ++channel) {
+        if (outputs[channel] != mono)
+            std::copy_n(mono, frames, outputs[channel]);
     }
     midi.flush(frames);
     uiNotes.publishExternal(engine.externalNotes());
@@ -222,20 +231,17 @@ void CheapSynth01::ProcessBlock(sample**, sample** outputs, int frames) {
             GetParam(i)->Set(cs01::toHostValue(static_cast<cs01::Param>(i), value));
             refreshUI.store(true, std::memory_order_release);
         }
-    const bool metering = monitorEnabled.load() && NOutChansConnected() > 0;
+    const bool metering = monitorEnabled.load() && connectedOutputs > 0;
     if (metering && !meteringWasEnabled)
         outputMeter.reset(GetSampleRate());
     meteringWasEnabled = metering;
     if (metering) {
         scope.ProcessBlock(outputs, frames, Scope, 1);
-        cs01::OutputMeter::Reading reading;
-        for (int i = 0; i < frames; ++i) {
-            if (outputMeter.process(static_cast<float>(outputs[0][i]), reading)) {
-                iplug::ISenderData<1, std::pair<float, float>> data{OutputMeter, 1, 0};
-                data.vals[0] = {reading.peak, reading.rms};
-                meterSender.PushData(data);
-            }
-        }
+        outputMeter.processBlock(mono, frames, [this](const auto& reading) {
+            iplug::ISenderData<1, std::pair<float, float>> data{OutputMeter, 1, 0};
+            data.vals[0] = {reading.peak, reading.rms};
+            meterSender.PushData(data);
+        });
     }
 }
 #endif

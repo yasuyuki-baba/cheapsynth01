@@ -37,6 +37,49 @@ TEST(OutputMeterTest, WindowsKeepBoundaryTransientsAcrossBlockPartitions) {
     }
 }
 
+TEST(OutputMeterTest, BlockMeterMatchesSamplePathForFloatAndDoubleWithNonfiniteInputs) {
+    constexpr int window = 960;
+    std::array<float, window * 6> floatSamples{};
+    std::array<double, window * 6> doubleSamples{};
+    for (size_t i = 0; i < floatSamples.size(); ++i) {
+        floatSamples[i] = static_cast<float>(.7 * std::sin(.13 * i));
+        doubleSamples[i] = static_cast<double>(floatSamples[i]);
+    }
+    for (const int index : {3, window - 1, window, window + 3, 2 * window + 1}) {
+        floatSamples[index] = std::numeric_limits<float>::infinity();
+        doubleSamples[index] = std::numeric_limits<double>::infinity();
+    }
+    floatSamples[5] = std::numeric_limits<float>::quiet_NaN();
+    doubleSamples[5] = std::numeric_limits<double>::quiet_NaN();
+    cs01::OutputMeter scalar;
+    std::vector<cs01::OutputMeter::Reading> reference;
+    for (const auto value : floatSamples) {
+        cs01::OutputMeter::Reading reading;
+        if (scalar.process(value, reading))
+            reference.push_back(reading);
+    }
+
+    const auto check = [&reference](const auto& samples, int blockSize) {
+        cs01::OutputMeter meter;
+        std::vector<cs01::OutputMeter::Reading> readings;
+        for (int offset = 0; offset < static_cast<int>(samples.size()); offset += blockSize) {
+            const int count = std::min(blockSize, static_cast<int>(samples.size()) - offset);
+            meter.processBlock(samples.data() + offset, count,
+                               [&](auto reading) { readings.push_back(reading); });
+        }
+        ASSERT_EQ(readings.size(), reference.size());
+        for (size_t i = 0; i < reference.size(); ++i) {
+            EXPECT_EQ(readings[i].peak, reference[i].peak);
+            EXPECT_EQ(readings[i].rms, reference[i].rms);
+        }
+    };
+    for (const int blockSize : {1, 7, 64, 127, 1024}) {
+        SCOPED_TRACE(blockSize);
+        check(floatSamples, blockSize);
+        check(doubleSamples, blockSize);
+    }
+}
+
 TEST(OutputMeterTest, SteadyRmsAndPeakHoldDecayToSilence) {
     cs01::OutputMeter meter;
     cs01::OutputMeter::Reading reading;

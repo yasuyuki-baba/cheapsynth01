@@ -12,7 +12,8 @@
 // Audio-thread owned engine; parameter values are shared through lock-free atomics.
 class SynthEngine {
    public:
-    explicit SynthEngine(cs01::ParameterState& parameters);
+    explicit SynthEngine(cs01::ParameterState& parameters,
+                         cs01::OutputFir fir = cs01::OutputFir::Default);
     void prepare(double sampleRate);
     void panic();
     void handleMidi(const cs01::MidiMessage& event);

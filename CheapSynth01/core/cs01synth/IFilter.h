@@ -30,7 +30,12 @@ class IFilter {
             std::clamp(lfo, -1.f, 1.f) * parameters.get(ParameterIds::modDepth) * 24.f +
             parameters.get(ParameterIds::breathInput) * parameters.get(ParameterIds::breathVcf) *
                 24.f;
-        float cutoff = base * std::exp2(semitones / 12.f);
+        const float octaves = semitones / 12.f;
+        if (octaves != previousOctaves) {
+            previousOctaves = octaves;
+            cutoffMultiplier = std::exp2(octaves);
+        }
+        float cutoff = base * cutoffMultiplier;
         if (!std::isfinite(cutoff))
             cutoff = base;
         return std::clamp(cutoff, 20.f, maxFreq);
@@ -38,4 +43,8 @@ class IFilter {
 
     cs01::ParameterState& parameters;
     cs01::LinearRamp egDepthControl;
+
+   private:
+    float previousOctaves = 0.f;
+    float cutoffMultiplier = 1.f;
 };

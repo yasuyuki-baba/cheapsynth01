@@ -36,6 +36,8 @@ class VCAProcessor {
     // IG02600BehavioralModel VCA chip emulation
     IG02600BehavioralModel vcaModel;
     cs01::LinearRamp egDepthControl;
+    float appliedVolume = 0.f;
+    float volumeGain = 0.f;
 
     EmpiricalVCACoupling bufferCoupling{0.997f};
     Tr7EmpiricalBuffer tr7Buffer;

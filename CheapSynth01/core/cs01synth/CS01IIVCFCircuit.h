@@ -16,4 +16,5 @@ class CS01IIVCFCircuit {
    private:
     IG05630BehavioralModel model{cs01::ModernVCFCircuitSettings::feedback(0.0f)};
     float maximumCutoff = 20000.0f;
+    float appliedResonance = -1.0f;
 };

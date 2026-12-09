@@ -3,10 +3,10 @@
 #include <array>
 #include <vector>
 
-TEST(OutputConverterTest, EveryFactorHasFixedLatencyUnityGainAndAliasRejection) {
+namespace {
+void expectFixedLatencyUnityGainAndAliasRejection(cs01::OutputConverter& converter) {
     for (int stage = 0; stage <= 4; ++stage) {
         SCOPED_TRACE(stage);
-        cs01::OutputConverter converter;
         converter.setStages(stage);
         const int factor = converter.getFactor();
         ASSERT_EQ(factor, 1 << stage);
@@ -34,6 +34,71 @@ TEST(OutputConverterTest, EveryFactorHasFixedLatencyUnityGainAndAliasRejection) 
         }
         EXPECT_LT(power, 1.e-5);
     }
+}
+}  // namespace
+
+TEST(OutputConverterTest, EveryFactorHasFixedLatencyUnityGainAndAliasRejection) {
+    cs01::OutputConverter converter(cs01::OutputFir::Scalar);
+    EXPECT_EQ(converter.getFir(), cs01::OutputFir::Scalar);
+    expectFixedLatencyUnityGainAndAliasRejection(converter);
+}
+
+TEST(OutputConverterTest, DefaultPrefersAvx2ThenSse2OrNeonAndFallsBackToScalar) {
+    using cs01::OutputFir;
+    const cs01::OutputConverter automatic;
+    for (const auto fir : {OutputFir::Avx2, OutputFir::Sse2, OutputFir::Neon, OutputFir::Scalar}) {
+        if (cs01::OutputConverter(fir).getFir() == fir) {
+            EXPECT_EQ(automatic.getFir(), fir);
+            return;
+        }
+    }
+    ADD_FAILURE() << "Scalar FIR is unavailable";
+}
+
+namespace {
+void expectSimdMatchesScalarAcrossRingPositions(cs01::OutputConverter& simd) {
+    cs01::OutputConverter scalar(cs01::OutputFir::Scalar);
+    expectFixedLatencyUnityGainAndAliasRejection(simd);
+    for (int stage = 0; stage <= cs01::OutputConverter::maxStages; ++stage) {
+        SCOPED_TRACE(stage);
+        scalar.setStages(stage);
+        simd.setStages(stage);
+        for (int sample = 0; sample < 4 * cs01::OutputConverter::maxTaps; ++sample) {
+            // Bounded mixed-frequency signal with both signs, followed by silence.
+            const float value = sample < 3 * cs01::OutputConverter::maxTaps
+                                    ? static_cast<float>(0.65 * std::sin(0.041 * sample) +
+                                                         0.35 * std::sin(1.73 * sample))
+                                    : 0.f;
+            scalar.push(value);
+            simd.push(value);
+            EXPECT_NEAR(simd.output(), scalar.output(), 1.e-7f) << "sample " << sample;
+        }
+    }
+}
+}  // namespace
+
+TEST(OutputConverterTest, Avx2PreservesFilterResponseAndMatchesScalarAcrossRingPositions) {
+    cs01::OutputConverter converter(cs01::OutputFir::Avx2);
+    if (converter.getFir() != cs01::OutputFir::Avx2) {
+        GTEST_SKIP() << "AVX2 is unavailable";
+    }
+    expectSimdMatchesScalarAcrossRingPositions(converter);
+}
+
+TEST(OutputConverterTest, Sse2PreservesFilterResponseAndMatchesScalarAcrossRingPositions) {
+    cs01::OutputConverter converter(cs01::OutputFir::Sse2);
+    if (converter.getFir() != cs01::OutputFir::Sse2) {
+        GTEST_SKIP() << "SSE2 is unavailable";
+    }
+    expectSimdMatchesScalarAcrossRingPositions(converter);
+}
+
+TEST(OutputConverterTest, NeonPreservesFilterResponseAndMatchesScalarAcrossRingPositions) {
+    cs01::OutputConverter converter(cs01::OutputFir::Neon);
+    if (converter.getFir() != cs01::OutputFir::Neon) {
+        GTEST_SKIP() << "NEON is unavailable";
+    }
+    expectSimdMatchesScalarAcrossRingPositions(converter);
 }
 
 TEST(OversamplingEngineTest, OversamplingSwitchPreservesHeldNotesForBothSourcesAndFilters) {

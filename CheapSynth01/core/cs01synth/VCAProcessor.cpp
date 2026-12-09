@@ -51,10 +51,14 @@ float VCAProcessor::processSample(float audio, float eg, float noteGate) {
     egDepthControl.setTargetValue(parameters.get(ParameterIds::vcaEgDepth));
     audio = inputHighPass.processSample(audio);
     audio = dcBlocker.processSample(audio);
+    const float volume = parameters.get(ParameterIds::volume);
+    if (volume != appliedVolume) {
+        appliedVolume = volume;
+        volumeGain = std::pow(volume, 2.5f);
+    }
     const float control = cs01::VCAControlCircuit::controlLevel(
         eg, egDepthControl.getNextValue(), parameters.get(ParameterIds::breathInput),
-        parameters.get(ParameterIds::breathVca),
-        std::pow(parameters.get(ParameterIds::volume), 2.5f), noteGate);
+        parameters.get(ParameterIds::breathVca), volumeGain, noteGate);
     audio = vcaModel.processSample(audio, control);
     const float output = highFreqRolloff.processSample(
         outputCoupling.processSample(tr7Buffer.processSample(bufferCoupling.processSample(audio))));

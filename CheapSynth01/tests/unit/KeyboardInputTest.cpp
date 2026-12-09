@@ -143,6 +143,30 @@ TEST(KeyboardInputTest, GlobalHostPanicClearsAllSourceOwnership) {
     EXPECT_EQ(events, 3u);
 }
 
+TEST(KeyboardInputTest, PublishesExternalNotesAcrossWordsAndReappliesHeldUiNoteAfterReset) {
+    cs01::UiNoteBridge bridge;
+    std::bitset<128> notes;
+    for (const int note : {0, 31, 32, 63, 64, 95, 96, 127})
+        notes.set(note);
+    bridge.publishExternal(notes);
+    for (int note = 0; note < 128; ++note)
+        EXPECT_EQ(bridge.displayed(note), notes[note]);
+
+    bridge.set(63, 100, cs01::UiNoteBridge::PC);
+    int messages = 0;
+    auto send = [&](auto event) {
+        EXPECT_TRUE(event.isNoteOn());
+        EXPECT_EQ(event.getNoteNumber(), 63);
+        ++messages;
+    };
+    bridge.consume(send);
+    bridge.consume(send);
+    EXPECT_EQ(messages, 1);
+    bridge.resetAudio();
+    bridge.consume(send);
+    EXPECT_EQ(messages, 2);
+}
+
 TEST(KeyboardInputTest, ProducerChangesOverlapAudioConsumeAndAudioOnlyResets) {
     cs01::ParameterState state;
     SynthEngine engine(state);

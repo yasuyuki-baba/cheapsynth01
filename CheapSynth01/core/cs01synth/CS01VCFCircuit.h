@@ -31,5 +31,6 @@ class CS01VCFCircuit {
 
    private:
     float cutoff, resonance;
+    float appliedResonance = 0.1f;
     IG02610BehavioralModel model{cs01::OriginalVCFCircuitSettings::feedback(0.1f)};
 };

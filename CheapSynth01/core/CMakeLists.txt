@@ -43,6 +43,10 @@ inline constexpr std::array<FactoryPreset,@preset_count@> factoryPresets{{
 add_library(CheapSynth01Core STATIC
     SynthEngine.cpp
     ProgramManager.cpp
+    dsp/OutputFir.cpp
+    dsp/OutputFirAvx2.cpp
+    dsp/OutputFirSimd128.cpp
+    dsp/OutputMeter.cpp
     cs01synth/ToneGenerator.cpp
     cs01synth/YM10150.cpp
     cs01synth/NoiseGenerator.cpp
@@ -58,6 +62,16 @@ add_library(CheapSynth01Core STATIC
     cs01synth/IG02610BehavioralModel.cpp
     cs01synth/IG05630BehavioralModel.cpp
 )
+if(MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
+    set_source_files_properties(dsp/OutputFirAvx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/fp:strict")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(dsp/OutputFirAvx2.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+endif()
+if(MSVC)
+    set_source_files_properties(dsp/OutputFirSimd128.cpp PROPERTIES COMPILE_OPTIONS "/fp:strict")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(dsp/OutputFirSimd128.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+endif()
 set_target_properties(CheapSynth01Core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(CheapSynth01Core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(CheapSynth01Core PRIVATE tinyxml2::tinyxml2)
@@ -66,3 +80,6 @@ if(MSVC)
 else()
     target_compile_options(CheapSynth01Core PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
 endif()
+
+add_executable(CheapSynth01FirBenchmark EXCLUDE_FROM_ALL ../tests/FirBenchmark.cpp)
+target_link_libraries(CheapSynth01FirBenchmark PRIVATE CheapSynth01Core)

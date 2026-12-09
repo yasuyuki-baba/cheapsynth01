@@ -10,7 +10,13 @@ void ToneGenerator::prepare(double rate) {
     sampleRate = static_cast<float>(rate);
     gateSampleRate = sampleRate;
     pwmLfo.prepare(rate);
-    pwmLfo.initialise([](double x) { return std::asin(std::sin(x)) * (2.0 / std::numbers::pi); });
+    pwmLfo.initialise([](double phase) {
+        // Oscillator supplies phase in [-pi, pi). Fold it into the triangle's rising segment.
+        constexpr double pi = std::numbers::pi;
+        const double magnitude = std::abs(phase);
+        const double folded = magnitude <= pi / 2 ? magnitude : pi - magnitude;
+        return std::copysign(folded, phase) * (2.0 / pi);
+    });
     reset();
 }
 
@@ -208,21 +214,9 @@ float ToneGenerator::getNextSample() {
     }
     finalPitch += octaveOffset;
 
-    return generateVcoSampleFromMaster(generateMasterSquareWave(finalPitch));
-}
-
-void ToneGenerator::setLfoValue(float newLfoValue) {
-    lfoValue = newLfoValue;
+    return waveformModel.generateSample(finalPitch, sampleRate, phase, pwmLfo);
 }
 
 void ToneGenerator::setPitchBendSemitones(float bendInSemitones) {
     pitchBendSemitones = bendInSemitones;
-}
-
-float ToneGenerator::generateMasterSquareWave(float finalPitch) {
-    return waveformModel.generateMasterSquareWave(finalPitch, sampleRate, phase, phaseIncrement);
-}
-
-float ToneGenerator::generateVcoSampleFromMaster(float masterSquare) {
-    return waveformModel.generateWaveform(masterSquare, phase, phaseIncrement, sampleRate, pwmLfo);
 }

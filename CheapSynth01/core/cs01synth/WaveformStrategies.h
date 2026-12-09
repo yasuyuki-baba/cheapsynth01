@@ -6,6 +6,36 @@
 
 #include <cmath>
 
+namespace cs01::detail {
+inline float wrapBlepPhase(float phase) {
+    // Keep the general wrap for high notes at rates where phase can exceed a cycle per tick.
+    if (phase >= 0.f && phase < 2.f)
+        return phase >= 1.f ? phase - 1.f : phase;
+    return static_cast<float>(std::fmod(static_cast<double>(phase), 1.0));
+}
+
+class BlepSaturator {
+   public:
+    explicit BlepSaturator(float drive)
+        : drive(drive), high(std::tanh(drive)), low(std::tanh(-drive)) {}
+
+    float operator()(float value) const {
+        // BLEP only changes samples near the edges. The plateaus stay at ±1.
+        if (value == 1.0f)
+            return high;
+        if (value == -1.0f)
+            return low;
+        return std::tanh(value * drive);
+    }
+
+   private:
+    float drive, high, low;
+};
+
+inline const BlepSaturator pulseSaturator(1.5f);
+inline const BlepSaturator pwmSaturator(1.3f);
+}  // namespace cs01::detail
+
 namespace {
 float poly_blep(float t, float dt) {
     if (t < dt) {
@@ -138,10 +168,10 @@ class PulseWaveformStrategy : public IWaveformStrategy {
 
         // Apply poly_blep anti-aliasing
         value += poly_blep(t, phaseIncrement);
-        value -= poly_blep(fmod(t + (1.0f - pulseWidth), 1.0f), phaseIncrement);
+        value -= poly_blep(cs01::detail::wrapBlepPhase(t + (1.0f - pulseWidth)), phaseIncrement);
 
         // Apply analog-style saturation
-        return std::tanh(value * 1.5f);
+        return cs01::detail::pulseSaturator(value);
     }
 };
 
@@ -162,10 +192,10 @@ class PWMWaveformStrategy : public IWaveformStrategy {
 
         // Apply poly_blep anti-aliasing
         value += poly_blep(t, phaseIncrement);
-        value -= poly_blep(fmod(t + (1.0f - pulseWidth), 1.0f), phaseIncrement);
+        value -= poly_blep(cs01::detail::wrapBlepPhase(t + (1.0f - pulseWidth)), phaseIncrement);
 
         // Apply analog-style saturation with PWM character
-        value = std::tanh(value * 1.3f);
+        value = cs01::detail::pwmSaturator(value);
 
         // Subtle high-frequency roll-off
         timeConstants.update(sampleRate);

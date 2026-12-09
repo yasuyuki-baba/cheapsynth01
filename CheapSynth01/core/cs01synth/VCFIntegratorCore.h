@@ -16,6 +16,7 @@ class VCFIntegratorCore {
    public:
     void prepare(double rate) {
         sampleRate = std::max(1.0, rate);
+        updateWarpedCutoff();
         reset();
     }
 
@@ -24,8 +25,13 @@ class VCFIntegratorCore {
     }
 
     void setCutoffFrequency(float frequency) {
-        cutoff = std::clamp(std::isfinite(frequency) ? static_cast<double>(frequency) : 1000.0,
-                            20.0, sampleRate * 0.45);
+        const double bounded =
+            std::clamp(std::isfinite(frequency) ? static_cast<double>(frequency) : 1000.0, 20.0,
+                       sampleRate * 0.45);
+        if (bounded != cutoff) {
+            cutoff = bounded;
+            updateWarpedCutoff();
+        }
     }
 
     void excite(double amount) {
@@ -36,7 +42,7 @@ class VCFIntegratorCore {
     // of p^(Stages-i-1)); the leading p^Stages coefficient is one.
     double processSample(double input, const std::array<double, Stages>& feedback,
                          double limitingGain = 0.0, double limit = 0.25) {
-        const double g = std::tan(std::numbers::pi_v<double> * cutoff / sampleRate);
+        const double g = warpedCutoff;
         double offset = 0.0;
         double numerator = input;
         for (std::size_t i = 0; i < Stages; ++i) {
@@ -51,7 +57,11 @@ class VCFIntegratorCore {
         if (limitingGain > 0.0) {
             // Replace part of the last-state feedback by L*tanh(output/L).
             // Solve in the same sample; saturation acts inside the loop.
-            const double power = std::pow(g, Stages);
+            if (powerNeedsUpdate) {
+                cutoffPower = std::pow(g, Stages);
+                powerNeedsUpdate = false;
+            }
+            const double power = cutoffPower;
             const double baseDenominator = linearDenominator - limitingGain * power;
             const double rhs = numerator + limitingGain * offset;
             double low = (rhs - limitingGain * limit) / baseDenominator;
@@ -82,8 +92,16 @@ class VCFIntegratorCore {
     }
 
    private:
+    void updateWarpedCutoff() {
+        warpedCutoff = std::tan(std::numbers::pi_v<double> * cutoff / sampleRate);
+        powerNeedsUpdate = true;
+    }
+
     double sampleRate = 44100.0;
     double cutoff = 1000.0;
+    double warpedCutoff = std::tan(std::numbers::pi_v<double> * cutoff / sampleRate);
+    double cutoffPower = 0.0;
+    bool powerNeedsUpdate = true;
     std::array<double, Stages> integrators{};
 };
 }  // namespace cs01

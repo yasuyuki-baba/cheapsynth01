@@ -1,6 +1,14 @@
 #include "SynthEngine.h"
-SynthEngine::SynthEngine(cs01::ParameterState& p)
-    : parameters(p), vco(p), eg(p), lfo(p), midi(p), original(p), modern(p), vca(p) {
+SynthEngine::SynthEngine(cs01::ParameterState& p, cs01::OutputFir fir)
+    : parameters(p),
+      vco(p),
+      eg(p),
+      lfo(p),
+      midi(p),
+      original(p),
+      modern(p),
+      vca(p),
+      converter(fir) {
     midi.setSoundGenerator(vco.getSoundGenerator());
     midi.setEGProcessor(&eg);
 }
@@ -67,17 +75,22 @@ void SynthEngine::updateOversampling() {
 }
 float SynthEngine::renderSample() {
     updateOversampling();
-    vco.getSoundGenerator()->setReleaseSamplesRemaining(
-        static_cast<int>(eg.getReleaseSamplesRemaining()));
+    // Only an active release needs its clock refreshed before a source switch.
+    // The envelope reads the other controls when it advances below.
+    const auto remainingRelease =
+        eg.currentReleaseSamplesRemaining() > 0 ? eg.getReleaseSamplesRemaining() : 0;
+    vco.getSoundGenerator()->setReleaseSamplesRemaining(static_cast<int>(remainingRelease));
     vco.applyPendingGeneratorChange();
-    midi.setSoundGenerator(vco.getSoundGenerator());
+    auto* const generator = vco.getSoundGenerator();
+    midi.setSoundGenerator(generator);
     const bool pitchTarget = parameters.get(ParameterIds::lfoTarget) == 0;
     const bool originalFilter = parameters.get(ParameterIds::filterType) == 0;
     float output = 0;
-    for (int i = 0; i < converter.getFactor(); ++i) {
+    const int factor = converter.getFactor();
+    for (int i = 0; i < factor; ++i) {
         const float modulation = lfo.processSample();
         const float envelope = eg.processSample();
-        vco.getSoundGenerator()->setReleaseSamplesRemaining(
+        generator->setReleaseSamplesRemaining(
             static_cast<int>(eg.currentReleaseSamplesRemaining()));
         float audio = vco.processSample(pitchTarget ? modulation : 0);
         if (originalFilter)
