@@ -18,7 +18,7 @@ ctest --test-dir build-core -C Debug --output-on-failure
 
 All native platforms use the same iPlug2 submodule from
 [`yasuyuki-baba/iPlug2`](https://github.com/yasuyuki-baba/iPlug2), pinned to
-`6aeed770bbc7ef43122b5d4eea229ba06e67e1d0` from
+`27d9d2295e298a28b2e48fcd04970c154410f364` from
 [`integration2`](https://github.com/yasuyuki-baba/iPlug2/tree/integration2).
 It includes upstream Linux support plus the AUv2 Cocoa host-resize notification
 fix and its close-observer cleanup. CheapSynth01 continues
