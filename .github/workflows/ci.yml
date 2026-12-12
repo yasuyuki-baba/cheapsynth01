@@ -72,7 +72,7 @@ jobs:
       - name: Test Cocoa AU resize notifications
         if: runner.os == 'macOS'
         run: |
-          cmake -S iPlug2/Tests/IGraphicsMacResize -B build-au-resize -DCMAKE_BUILD_TYPE=Debug
+          cmake -S modules/iPlug2/Tests/IGraphicsMacResize -B build-au-resize -DCMAKE_BUILD_TYPE=Debug
           cmake --build build-au-resize --target IGraphicsMacResize --parallel 2
           ctest --test-dir build-au-resize --output-on-failure
       - name: Upload native test results
