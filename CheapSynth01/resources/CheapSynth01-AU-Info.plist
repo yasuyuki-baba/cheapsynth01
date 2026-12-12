@@ -24,13 +24,13 @@
 		</dict>
 	</array>
 	<key>AudioUnit Version</key>
-	<string>0x00000502</string>
+	<string>0x00000503</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleExecutable</key>
 	<string>CheapSynth01</string>
 	<key>CFBundleGetInfoString</key>
-	<string>CheapSynth01 v0.5.2 Copyright 2025 Yasuyuki Baba</string>
+	<string>CheapSynth01 v0.5.3 Copyright 2025 Yasuyuki Baba</string>
 	<key>CFBundleIdentifier</key>
 	<string>org.github.yasuyukibaba.cheapsynth01</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -40,11 +40,11 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5.2</string>
+	<string>0.5.3</string>
 	<key>CFBundleSignature</key>
 	<string>CS01</string>
 	<key>CFBundleVersion</key>
-	<string>0.5.2</string>
+	<string>0.5.3</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSMinimumSystemVersion</key>
