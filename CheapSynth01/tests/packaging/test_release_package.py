@@ -26,7 +26,7 @@ class ArchiveContractTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / 'release.zip'
         names = ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'CMakeLists.txt', 'CheapSynth01/config.h',
-                 'iPlug2/LICENSE.txt', 'dependencies/tinyxml2/CMakeLists.txt',
+                 'modules/iPlug2/LICENSE.txt', 'dependencies/tinyxml2/CMakeLists.txt',
                  'dependencies/googletest/CMakeLists.txt']
         self.data = {name: (b'example payload\n', REGULAR) for name in names}
         self.info = {'schema': 1, 'product': 'CheapSynth01', 'version': VERSION,
@@ -51,6 +51,12 @@ class ArchiveContractTest(unittest.TestCase):
     def test_complete_archive(self):
         self.write()
         self.assertEqual(self.check()['source_commit'], COMMIT)
+
+    def test_legacy_source_archive(self):
+        for entries in (self.data, self.info['files']):
+            entries['iPlug2/LICENSE.txt'] = entries.pop('modules/iPlug2/LICENSE.txt')
+        self.write()
+        self.check()
 
     def test_tampered_file_rejected(self):
         self.data['LICENSE'] = (b'modified', REGULAR)

@@ -2,9 +2,10 @@
 # Fetch SDKs for the pinned iPlug2 checkout. No plugin installation occurs here.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-git submodule sync -- iPlug2
-git submodule update --init iPlug2
-sdk_dir="$PWD/iPlug2/Dependencies/IPlug"
+framework=modules/iPlug2
+git submodule sync -- "$framework"
+git submodule update --init -- "$framework"
+sdk_dir="$PWD/$framework/Dependencies/IPlug"
 fetch_sdk() {
     local repo="$1" revision="$2" destination="$3"
     if [ -d "$destination/.git" ]; then
@@ -34,8 +35,8 @@ fetch_sdk() {
     local component
     component=$(basename "$destination")
     for notice in README.md readme.txt; do
-        if git -C iPlug2 cat-file -e "HEAD:Dependencies/IPlug/$component/$notice" 2>/dev/null; then
-            git -C iPlug2 show "HEAD:Dependencies/IPlug/$component/$notice" > "$destination/$notice"
+        if git -C "$framework" cat-file -e "HEAD:Dependencies/IPlug/$component/$notice" 2>/dev/null; then
+            git -C "$framework" show "HEAD:Dependencies/IPlug/$component/$notice" > "$destination/$notice"
         fi
     done
 }

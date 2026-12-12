@@ -11,7 +11,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 option(BUILD_TESTING "Build DSP/state regression tests" ON)
 option(BUILD_PLUGINS "Build iPlug2 desktop products (Windows/macOS/Linux)" ON)
 option(STANDALONE_ONLY "Build only the standalone desktop product" OFF)
-set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/iPlug2" CACHE PATH "iPlug2 source checkout")
+set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/modules/iPlug2" CACHE PATH "iPlug2 source checkout")
 option(IPLUG_DEPLOY_PLUGINS "Install products after building" OFF)
 
 if(BUILD_PLUGINS)

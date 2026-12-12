@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 
 MANIFEST = 'BUILD-INFO.json'
+FRAMEWORK = 'modules/iPlug2'
 
 
 def git(root, *args):
@@ -102,7 +103,7 @@ def package(root, build, platform, output):
     dirty = git(root, 'status', '--porcelain', '--untracked-files=no', '--ignore-submodules=all')
     if dirty:
         raise ValueError('Commit tracked source changes before packaging: ' + dirty)
-    sdk = root / 'iPlug2'
+    sdk = root / FRAMEWORK
     dirty = git(sdk, 'status', '--porcelain', '--untracked-files=no')
     for line in dirty.splitlines():
         name = line[2:] if line.startswith('M ') else line[3:]
@@ -110,7 +111,7 @@ def package(root, build, platform, output):
             raise ValueError('iPlug2 checkout has tracked modifications: ' + line)
     dependencies = dependency_revisions(root, build)
     commits = {'iPlug2': git(sdk, 'rev-parse', 'HEAD')}
-    if git(root, 'ls-tree', 'HEAD', 'iPlug2').split()[2] != commits['iPlug2']:
+    if git(root, 'ls-tree', 'HEAD', FRAMEWORK).split()[2] != commits['iPlug2']:
         raise ValueError('iPlug2 checkout differs from committed pin')
     for name in ('VST3_SDK', 'CLAP_SDK', 'CLAP_HELPERS'):
         directory = sdk / 'Dependencies/IPlug' / name
@@ -146,7 +147,7 @@ def package(root, build, platform, output):
                     if name not in files:
                         add_file(files, name, path)
         for path in tree_files(sdk):
-            add_file(files, 'iPlug2/' + path.relative_to(sdk).as_posix(), path)
+            add_file(files, path.relative_to(root).as_posix(), path)
         for name, directory in dependencies.items():
             for path in tree_files(directory):
                 add_file(files, 'dependencies/' + name + '/' + path.relative_to(directory).as_posix(), path)
@@ -218,7 +219,9 @@ def verify(path, commit, expected_version, platform):
                 safe_link(member.filename, data.decode())
         required = {'LICENSE', 'THIRD_PARTY_NOTICES.md'}
         if platform == 'source':
-            required |= {'CMakeLists.txt', 'CheapSynth01/config.h', 'iPlug2/LICENSE.txt',
+            # Source archives through 0.5.3 used a top-level iPlug2 checkout.
+            framework = FRAMEWORK if any(name.startswith(FRAMEWORK + '/') for name in names) else 'iPlug2'
+            required |= {'CMakeLists.txt', 'CheapSynth01/config.h', f'{framework}/LICENSE.txt',
                          'dependencies/tinyxml2/CMakeLists.txt', 'dependencies/googletest/CMakeLists.txt'}
         else:
             required |= {'notices/iPlug2/LICENSE.txt', 'notices/Roboto/LICENSE-Apache-2.0.txt',
