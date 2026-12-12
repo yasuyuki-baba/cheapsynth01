@@ -34,6 +34,7 @@ background live in `hardware/`.
 
 ## Product Specifications and Native Validation
 
+- [0.5.3 release notes](release-notes-0.5.3.md)
 - [0.5.2 release notes](release-notes-0.5.2.md)
 - [0.5.1 release notes](release-notes-0.5.1.md)
 - [Architecture notes](iPlug2-migration.md)

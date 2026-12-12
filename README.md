@@ -144,6 +144,7 @@ hardware. Current DSP design and modeling limits are described in
 
 ## Product Specifications
 
+See the [0.5.3 release notes](docs/release-notes-0.5.3.md) for recent changes.
 See the [0.5.2 release notes](docs/release-notes-0.5.2.md) for product features
 and validation status.
 
