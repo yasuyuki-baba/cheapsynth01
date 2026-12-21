@@ -21,7 +21,7 @@ background live in `hardware/`.
   commands and presets, standalone-only builds and project layout
 - [DSP design and modeling limits](DSP-design.md): stage ownership, envelope,
   filter hypotheses and verification
-- [Signal flow](../README.md#signal-flow-architecture): sound generation, filtering,
+- [Signal flow](DSP-design.md#signal-path): sound generation, filtering,
   modulation, note gating and the output converter
 - [MIDI realtime control flow](MIDI-realtime-control.md): parameter publication,
   audio/UI ownership and persistence

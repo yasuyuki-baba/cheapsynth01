@@ -20,6 +20,27 @@ ownership and routing are explicit, with no framework audio graph. Tone/noise
 sources run continuously upstream of the VCA gate. Panic resets note ownership,
 MIDI/envelope state, filters, VCA and converter state.
 
+```mermaid
+graph TD
+    MIDI[MIDI and UI notes] --> MidiProc[MIDI processor]
+    MidiProc --> VCO[VCO: selected tone or noise source]
+    MidiProc --> EG[Envelope generator]
+    VCO --> Filter{Filter type}
+    Filter --> Original[Original VCF: Low/High RES]
+    Filter --> Modern[Modern VCF: continuous RES]
+    Original --> VCA[VCA]
+    Modern --> VCA
+    EG -. Cutoff modulation .-> Original
+    EG -. Cutoff modulation .-> Modern
+    EG -. Amplitude and independent note gate .-> VCA
+    LFO[LFO] --> Target{LFO target}
+    Target -. Pitch .-> VCO
+    Target -. Cutoff .-> Original
+    Target -. Cutoff .-> Modern
+    VCA --> FIR[Selectable FIR output converter]
+    FIR --> Output[Stereo audio output]
+```
+
 ## Sound generation
 
 [VCOProcessor](../CheapSynth01/core/cs01synth/VCOProcessor.h) selects tone or white noise.
