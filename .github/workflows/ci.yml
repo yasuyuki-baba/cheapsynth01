@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
   lint:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-24.04]
+        os: [windows-latest, macos-15, ubuntu-24.04]
         configuration: ["${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && 'Release' || 'Debug' }}"]
     runs-on: ${{ matrix.os }}
     defaults:
@@ -147,7 +147,7 @@ jobs:
   source-package:
     needs: build-test
     if: github.ref_type == 'tag'
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         shell: bash
