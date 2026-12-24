@@ -2,7 +2,7 @@ name: CI
 on:
   push:
     branches: [main, master]
-    tags: ['*']
+    tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,7 +53,7 @@ jobs:
         run: bash scripts/setup-iplug2.sh
       - name: Configure Windows and macOS
         if: runner.os != 'Linux'
-        run: cmake -S . -B build-native -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DBUILD_PLUGINS=ON -DBUILD_TESTING=ON -DIPLUG_DEPLOY_PLUGINS=OFF
+        run: cmake -S . -B build-native ${{ runner.os == 'macOS' && '-DIPLUG2_UNIVERSAL=ON' || '' }} -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DBUILD_PLUGINS=ON -DBUILD_TESTING=ON -DIPLUG_DEPLOY_PLUGINS=OFF
       - name: Configure Linux
         if: runner.os == 'Linux'
         run: cmake --preset linux-native -B build-native -DCMAKE_BUILD_TYPE=${{ matrix.configuration }}
@@ -91,11 +91,31 @@ jobs:
           if-no-files-found: error
       - name: Package and verify native products without loading plugins
         run: python scripts/release_package.py create --build build-native --platform "${RUNNER_OS}" --output "release-packages/cheapsynth01-${RUNNER_OS}.zip"
+      - name: Install pinned Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $compiler = Join-Path $env:RUNNER_TEMP 'inno-setup-6.7.4'
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          Invoke-WebRequest -Uri $url -OutFile $download
+          if ((Get-FileHash -Algorithm SHA256 $download).Hash -ne 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') {
+            throw 'Inno Setup download checksum mismatch'
+          }
+          $setup = Start-Process -FilePath $download -Wait -PassThru -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="{0}"' -f $compiler))
+          if ($setup.ExitCode -ne 0 -or !(Test-Path (Join-Path $compiler 'ISCC.exe'))) {
+            throw "Inno Setup installation failed with exit code $($setup.ExitCode)"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $compiler -Encoding utf8
+      - name: Build selectable installer from the verified ZIP
+        if: runner.os != 'Linux'
+        run: python scripts/native_installers.py --platform "${{ runner.os == 'macOS' && 'macos' || 'windows' }}"
       - name: Upload release package
         uses: actions/upload-artifact@v7
         with:
           name: cheapsynth01-${{ runner.os }}-packages
-          path: release-packages/*.zip
+          path: release-packages/
           if-no-files-found: error
           retention-days: 5
   source-package:
@@ -130,38 +150,3 @@ jobs:
           path: release-packages/cheapsynth01-source.zip
           if-no-files-found: error
           retention-days: 5
-  create-release:
-    needs: [lint, build-test, source-package]
-    if: github.ref_type == 'tag'
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: cheapsynth01-*-packages
-          path: release-packages
-          merge-multiple: true
-      - name: Verify release identity and write checksums
-        id: release_identity
-        shell: bash
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          test -f "docs/release-notes-${version}.md"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          for platform in Windows macOS Linux source; do
-            python scripts/release_package.py verify --commit "$GITHUB_SHA" --version "$version" --platform "$platform" "release-packages/cheapsynth01-${platform}.zip"
-          done
-          cd release-packages
-          shasum -a 256 ./*.zip > SHA256SUMS.txt
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: docs/release-notes-${{ steps.release_identity.outputs.version }}.md
-          files: |
-            release-packages/*.zip
-            release-packages/SHA256SUMS.txt
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

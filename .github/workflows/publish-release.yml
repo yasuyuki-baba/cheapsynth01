@@ -1,0 +1,126 @@
+name: Publish release packages
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Successful tag build run ID'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: >-
+      github.repository == 'yasuyuki-baba/cheapsynth01' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v') && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+      MAIN_SHA: ${{ github.sha }}
+    outputs:
+      run_id: ${{ steps.source.outputs.run_id }}
+      tag: ${{ steps.source.outputs.tag }}
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Verify the tag build and pin its source
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
+          jq -e --arg repo "$GH_REPO" '
+            .repository.full_name == $repo and .head_repository.full_name == $repo and
+            .event == "push" and .path == ".github/workflows/ci.yml" and
+            .status == "completed" and .conclusion == "success"
+          ' run.json >/dev/null
+          tag=$(jq -er '.head_branch' run.json)
+          sha=$(jq -er '.head_sha' run.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          # Use a fully qualified tag ref, not a potentially same-named branch.
+          tag_sha=$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$tag" --jq '.sha')
+          [[ "$sha" == "$tag_sha" ]]
+          # The secret-bearing job must not build code outside reviewed main history.
+          relation=$(gh api "repos/$GH_REPO/compare/$sha...$MAIN_SHA" --jq '.status')
+          [[ "$relation" == ahead || "$relation" == identical ]]
+          printf 'run_id=%s\ntag=%s\nsha=%s\n' "$RUN_ID" "$tag" "$sha" >> "$GITHUB_OUTPUT"
+
+  sign-macos:
+    needs: resolve
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-signing.yml
+    with:
+      release_tag: ${{ needs.resolve.outputs.tag }}
+      release_sha: ${{ needs.resolve.outputs.sha }}
+  publish:
+    needs: [resolve, sign-macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ needs.resolve.outputs.run_id }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+      BUILD_SHA: ${{ needs.resolve.outputs.sha }}
+      ZIP_SHA256: ${{ needs.sign-macos.outputs.zip_sha256 }}
+      DMG_SHA256: ${{ needs.sign-macos.outputs.dmg_sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Require a signed artifact from this run
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ needs.sign-macos.outputs.artifact_id }}
+        run: '[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]'
+      - name: Download the macOS installer from this signing run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.sign-macos.outputs.artifact_id }}
+          path: signed
+      - name: Verify signed downloads and tag build packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DMG_SHA256" =~ ^[0-9a-f]{64}$ && "$ZIP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$DMG_SHA256" signed/CheapSynth01-macos.dmg "$ZIP_SHA256" signed/cheapsynth01-macOS.zip | sha256sum --check
+          for platform in Windows Linux source; do
+            gh run download "$RUN_ID" --repo "$GH_REPO" --name "cheapsynth01-$platform-packages" --dir "$platform"
+          done
+          mkdir packages
+          mv Windows/cheapsynth01-Windows.zip Windows/CheapSynth01-windows-setup.exe Linux/cheapsynth01-Linux.zip source/cheapsynth01-source.zip signed/CheapSynth01-macos.dmg signed/cheapsynth01-macOS.zip packages/
+          for platform in Windows macOS Linux source; do
+            python3 scripts/release_package.py verify --commit "$BUILD_SHA" --version "${TAG#v}" --platform "$platform" "packages/cheapsynth01-$platform.zip"
+          done
+          test -s packages/CheapSynth01-windows-setup.exe
+          test -s "docs/release-notes-${TAG#v}.md"
+          (cd packages && sha256sum *.zip *.exe *.dmg > SHA256SUMS.txt)
+      - name: Publish the verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$TAG" --jq '.sha')" == "$BUILD_SHA" ]]
+          gh release create "$TAG" packages/* --verify-tag --title "CheapSynth01 $TAG" \
+            --notes-file "docs/release-notes-${TAG#v}.md" --generate-notes
