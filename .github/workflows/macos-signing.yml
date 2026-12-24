@@ -35,7 +35,7 @@ jobs:
   notarize:
     if: github.repository == 'yasuyuki-baba/cheapsynth01' && github.ref == 'refs/heads/main'
     environment: macos-signing
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     outputs:
       dmg_sha256: ${{ steps.notarize.outputs.dmg_sha256 }}
