@@ -30,7 +30,7 @@ background live in `hardware/`.
 - [Active tests](../CheapSynth01/tests/README.md): regressions, observations, research equations
   and SDK-interface tests
 - [Release archives](iPlug2-release-packaging.md): distribution files, offline
-  source rebuild, signing preparation and notarization
+  source rebuild, native installers, signing and notarization
 
 ## Product Specifications and Native Validation
 

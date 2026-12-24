@@ -22,9 +22,10 @@ Each phrase uses the factory settings with level matching and no added effects.
 
 [What’s new in 0.5.3](docs/release-notes-0.5.3.md)
 
-Extract the ZIP and open the `out/` folder. The [installation guide](INSTALL.md)
-covers plug-in locations, DAW scanning and how to open unsigned builds on
-Windows and macOS. The Linux build targets Ubuntu 24.04 x86-64 with X11 and OpenGL.
+For releases with installers, choose the Windows setup EXE or macOS DMG on
+[GitHub Releases](https://github.com/yasuyuki-baba/cheapsynth01/releases/latest).
+For manual installation, extract the ZIP and open `out/`. See the
+[installation guide](INSTALL.md) for format selection and DAW scanning. The Linux build targets Ubuntu 24.04 x86-64 with X11 and OpenGL.
 
 ## Play your first bass line
 

@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
-        configuration: ["${{ github.ref_type == 'tag' && 'Release' || 'Debug' }}"]
+        configuration: ["${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && 'Release' || 'Debug' }}"]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -111,6 +111,32 @@ jobs:
       - name: Build selectable installer from the verified ZIP
         if: runner.os != 'Linux'
         run: python scripts/native_installers.py --platform "${{ runner.os == 'macOS' && 'macos' || 'windows' }}"
+      - name: Check Windows installation and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP 'CheapSynth01'
+          $setup = 'release-packages\CheapSynth01-windows-setup.exe'
+          $flags = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+          $options = $flags + @(('/DIR="{0}"' -f $app), '/COMPONENTS=standalone,vst3,clap')
+          $result = Start-Process $setup -ArgumentList $options -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Setup failed with code $($result.ExitCode)" }
+          $paths = @{
+            'CheapSynth01.exe' = $app
+            'CheapSynth01.clap' = "$env:CommonProgramFiles\CLAP"
+            'CheapSynth01.vst3\Contents\x86_64-win\CheapSynth01.vst3' = "$env:CommonProgramFiles\VST3"
+          }
+          foreach ($name in $paths.Keys) {
+            $installed = Join-Path $paths[$name] $name
+            if ((Get-FileHash $installed).Hash -ne (Get-FileHash "build-native\out\$name").Hash) {
+              throw "Installed product differs from the build at $installed"
+            }
+          }
+          $result = Start-Process "$app\unins000.exe" -ArgumentList $flags -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Uninstall failed with code $($result.ExitCode)" }
+          foreach ($name in $paths.Keys) {
+            if (Test-Path (Join-Path $paths[$name] $name)) { throw "Uninstall left $name behind" }
+          }
       - name: Upload release package
         uses: actions/upload-artifact@v7
         with:

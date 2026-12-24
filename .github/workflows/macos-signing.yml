@@ -77,9 +77,6 @@ jobs:
           cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release -DIPLUG2_UNIVERSAL=ON -DIPLUG_DEPLOY_PLUGINS=OFF
           cmake --build build-native --parallel 4
           ctest --test-dir build-native --output-on-failure --no-tests=error
-          for format in vst3 clap component app; do
-            lipo -verify_arch arm64 x86_64 "build-native/out/CheapSynth01.$format/Contents/MacOS/CheapSynth01"
-          done
       - name: Sign the installer in a temporary keychain
         shell: bash
         env:

@@ -1,14 +1,14 @@
 """Build installers from the same staged payload used by the native archives."""
+import argparse
 from dataclasses import dataclass
 import os
 from pathlib import Path
 import plistlib
-import argparse
-import tempfile
-import zipfile
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 from xml.etree import ElementTree
 
 from release_package import git, verify, version
@@ -82,6 +82,8 @@ def build_macos_installer(payload, destination, version, *, signing=None):
         component = work / suffix
         component.mkdir()
         shutil.copytree(payload / 'out' / name, component / name, symlinks=True)
+        executable = component / name / 'Contents/MacOS/CheapSynth01'
+        subprocess.run(['lipo', executable, '-verify_arch', 'arm64', 'x86_64'], check=True)
         if signing:
             subprocess.run(['codesign', '--verify', '--deep', '--strict', '--verbose=2',
                             component / name], check=True)
@@ -115,6 +117,17 @@ def build_macos_installer(payload, destination, version, *, signing=None):
         productbuild += ['--sign', signing.installer, '--keychain', signing.keychain,
                          '--timestamp']
     subprocess.run([*productbuild, installer], check=True)
+    # Inspect the actual flat package, including its embedded component payloads.
+    expanded = work / 'expanded'
+    subprocess.run(['pkgutil', '--expand-full', installer, expanded], check=True)
+    for suffix, _, location in MAC_PRODUCTS:
+        component = expanded / f'{suffix}.pkg'
+        metadata = ElementTree.parse(component / 'PackageInfo').getroot()
+        if metadata.get('install-location') != location:
+            raise ValueError(f'Unexpected install location for {suffix}')
+        binary = Path(f'CheapSynth01.{suffix}/Contents/MacOS/CheapSynth01')
+        if (component / 'Payload' / binary).read_bytes() != (payload / 'out' / binary).read_bytes():
+            raise ValueError(f'Installer binary mismatch for {suffix}')
     if signing:
         subprocess.run(['pkgutil', '--check-signature', installer], check=True)
     for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'INSTALL.md', 'BUILD-INFO.json'):
