@@ -1,15 +1,29 @@
 # Installing CheapSynth01
 
-Download the ZIP for your operating system from
-[GitHub Releases](https://github.com/yasuyuki-baba/cheapsynth01/releases) and
-extract it before installing. Native release ZIPs contain the products under
-`out/`; the source ZIP is for building, not installation.
+Choose your platform on [GitHub Releases](https://github.com/yasuyuki-baba/cheapsynth01/releases).
+For releases with installers, choose the setup EXE on Windows or the DMG on macOS.
+Use the platform ZIP for a manual installation, including Linux and releases
+through 0.5.3. Extract it first and open `out/`.
 
 Close your DAW and CheapSynth01 before copying or replacing any products. Install
 only the plugin formats your DAW supports. Copy each complete bundle or file,
 including its original name and contents.
 
 ## macOS
+
+### Installer
+
+Open `CheapSynth01-macos.dmg` and double-click `CheapSynth01.pkg`. Choose
+**Customize** to select VST3, CLAP, AUv2 and the optional standalone app.
+The installer uses `/Library/Audio/Plug-Ins/` for all users and `/Applications/`
+for the app. Administrator access is required. Check your user plug-in folders
+for older copies before rescanning so the DAW finds the new version.
+
+Release DMGs carry a Developer ID signature and a stapled Apple notarization
+ticket. The manual ZIP contains the same signed bundles. Use the DMG for
+offline installation.
+
+### Manual ZIP
 
 In Finder, choose **Go > Go to Folder…** and enter the destination below. `~`
 means your home folder. Create any missing folders; these user-level locations
@@ -29,7 +43,7 @@ such as Logic Pro; VST3 and CLAP require a host that supports those formats.
 
 ### Unsigned builds
 
-The current release workflow does not sign or notarize products. macOS may block
+Releases through 0.5.3 and ordinary CI builds are unsigned. macOS may block
 the standalone application or prevent a DAW from scanning a downloaded plugin.
 
 For the standalone application, try opening it, then use **System Settings >
@@ -51,6 +65,15 @@ the plugins or disable Gatekeeper globally. Restart the DAW and rescan afterward
 A host that requires signed code may still reject an unsigned build.
 
 ## Windows
+
+### Installer
+
+Run `CheapSynth01-windows-setup.exe` as administrator. The default selection
+installs VST3 and CLAP to the shared folders below. Choose **Custom installation**
+to select individual formats or add the standalone app to the Start menu.
+Windows releases are unsigned and may trigger SmartScreen.
+
+### Manual ZIP
 
 In File Explorer, copy the products from the extracted `out` folder to the
 following locations. These shared plugin folders usually require administrator
@@ -137,7 +160,9 @@ For controls, audio/MIDI settings and presets, see the
 
 ## Uninstall
 
-Close the DAW and standalone application, then remove the CheapSynth01 products
-from the folders where you installed them. Rescan the DAW if it still lists the
+Close the DAW and standalone application. For Windows Setup, uninstall
+CheapSynth01 in **Settings > Apps > Installed apps**. For macOS, remove the selected
+bundles from the system folders above. For manual installations, remove the
+products from the folders where you copied them. Rescan the DAW if it still lists the
 plugin. User presets are stored separately and remain available; their locations
 are listed in the [user guide](docs/User-guide.md#factory-and-user-presets).

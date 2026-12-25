@@ -1,26 +1,70 @@
-# Release archives
+# Release archives and installers
 
-## Preparing 0.5.3
+## Publishing a release
 
-The release tag is `v0.5.3`. CMake, `CheapSynth01/config.h`, Windows resource
-versions and macOS bundle metadata must all describe 0.5.3 before tagging.
-The plugin's packed version is `0x00000503`. Release CI rejects archives whose
-version or source commit differs from the tag checkout.
+1. Match the CMake, config.h, Windows and macOS versions. Add
+   `docs/release-notes-X.Y.Z.md` and merge the tested revision to `main`.
+2. Complete and record [runtime checks](iPlug2-migration-plan.md#remaining-runtime-checks).
+   Check an upgrade and a clean install including **Customize**, DAW scanning
+   and removal. Verify the signing environment below before tagging.
+3. Push `vX.Y.Z` at that revision. CI builds the platform ZIPs, Windows Setup
+   and a test DMG, and verifies an offline rebuild from the source ZIP.
+4. **Publish release packages** checks the successful CI run, exact tag and
+   ancestry on main. It rebuilds macOS from that commit, signs and notarizes it,
+   checks the signed artifact hashes and verifies all ZIP manifests. Publication
+   requires the signed DMG and macOS ZIP, Windows setup EXE, Windows, Linux and
+   source ZIPs, and SHA256SUMS.txt. The Windows artifacts are unsigned.
+5. If signing fails, fix the environment and dispatch **Publish release packages**
+   from main with the successful tag CI run ID while its artifacts are retained
+   (five days). Verify that the tag still points to the intended commit.
 
-Before publishing:
+## Apple credentials and preview
 
-1. Merge the release preparation changes and require successful lint, core,
-   native Windows/macOS/Linux and source-package CI for the final revision.
-2. Complete and record the pending [native runtime and installation checks](iPlug2-migration-plan.md#remaining-runtime-checks),
-   including scanning/loading, automation, current state save/reload, editor
-   controls, standalone devices and 16-sample latency compensation.
-3. Prepare signed/notarized products when distributing signed builds, and verify
-   the resulting archives as described below.
-4. Review the [0.5.3 release notes](release-notes-0.5.3.md).
-5. Create and push `v0.5.3` at the verified release revision. **Pushing a tag
-   triggers CI to publish a GitHub Release automatically** after its checks pass.
-   CI requires `docs/release-notes-0.5.3.md` and uses it as the release
-   description, alongside generated commit-based notes.
+On the Mac holding the certificate backup, authenticate GitHub CLI with
+environment administration and secret write access. Run the following command
+with the actual backup path and team ID. It creates the
+[macos-signing environment](https://github.com/yasuyuki-baba/cheapsynth01/settings/environments)
+if missing, checks its branch policy, uploads the backup and prompts for the
+remaining secrets. It can also rotate credentials. For manual setup, select
+**Selected branches and tags**, allow only the **main branch**, and enter the
+values below in that environment.
+
+```sh
+bash scripts/setup-macos-signing.sh /path/to/DeveloperID.p12 TEAMID1234
+```
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `APPLE_TEAM_ID` | Ten-character Apple developer team ID |
+| Secret | `APPLE_SIGNING_P12_BASE64` | Base64 of a password-protected PKCS#12 export with Developer ID Application and Developer ID Installer certificates and both private keys |
+| Secret | `APPLE_SIGNING_P12_PASSWORD` | Export password |
+| Secret | `APPLE_NOTARY_EMAIL` | Apple account email |
+| Secret | `APPLE_NOTARY_PASSWORD` | Dedicated Apple app-specific password |
+
+Run **macOS signing and notarization candidate** from main. It checks both
+architectures, signs nested code and all four products in a temporary keychain,
+signs the distribution PKG and DMG, requires Apple's Accepted response and
+validates the stapled DMG. The ZIP contains the signed products. Only the DMG
+receives a ticket. Enable `upload_preview` to share both artifacts with anyone
+who can read the repository for three days. Preview runs do not publish releases.
+
+## Building installers locally
+
+Create the verified platform ZIP below first. On Windows x64 install Inno Setup 6
+(CI pins 6.7.4). On macOS build with `-DIPLUG2_UNIVERSAL=ON` and Xcode. Run the
+matching command on each platform.
+
+```sh
+python scripts/native_installers.py --platform windows
+python scripts/native_installers.py --platform macos
+```
+
+Both read the ZIP from `release-packages/` and write the installer there.
+Local builds default to unsigned. For local Windows signing, sign the native
+products before creating the ZIP with
+`python scripts/sign_products.py --platform Windows --output build-native/out --identity THUMBPRINT --execute`.
+After building Setup, use `signtool sign /sha1 THUMBPRINT /fd SHA256 /tr https://timestamp.digicert.com /td SHA256 release-packages/CheapSynth01-windows-setup.exe`
+and verify with `signtool verify /pa /all release-packages/CheapSynth01-windows-setup.exe`.
 
 ## Creating and verifying archives
 
@@ -31,6 +75,7 @@ submodule and fetched SDK/dependency sources must match their recorded commits. 
 The setup script's restored SDK placeholder notices are verified against iPlug2.
 
 ```
+python scripts/release_package.py create --build build-native --platform Windows --output release-packages/cheapsynth01-Windows.zip
 python scripts/release_package.py create --build build-native --platform macOS --output release-packages/cheapsynth01-macOS.zip
 python scripts/release_package.py create --build build-native --platform Linux --output release-packages/cheapsynth01-Linux.zip
 python scripts/release_package.py create --build build-native --platform source --output release-packages/cheapsynth01-source.zip
@@ -75,38 +120,3 @@ Windows Git text attributes can report the restored CLAP SDK placeholder notices
 as modified. Only the named SDK README/readme placeholders may differ in LF/CRLF
 representation, and their complete text must still match iPlug2's fixed Git blob.
 Other SDK modifications continue to block packaging.
-
-
-## Optional signing and notarization preparation
-
-Signing is opt-in and uses a certificate already installed on the native machine.
-`scripts/sign_products.py` prints its commands by default and does not read private
-keys or certificate passwords. Inspect the plan before adding `--execute`:
-
-```sh
-python scripts/sign_products.py --platform macOS --output build-native/out --identity "Developer ID Application: Your Team"
-python scripts/sign_products.py --platform Windows --output build-native/out --identity YOUR_40_HEX_CERTIFICATE_THUMBPRINT
-```
-
-Windows signs/verifies APP, CLAP and the inner VST3 executable with SHA256 and a
-trusted timestamp. macOS signs nested Mach-O code before enclosing APP/VST3/AUv2/
-CLAP bundles, with hardened runtime and timestamp, then verifies nested signatures.
-The script requires its native platform to execute signing. Dry-run fixture tests
-check product discovery, command order and escaping symlink rejection; no products
-are signed by ordinary CI. Certificates/SDK tools must be provisioned separately.
-
-For macOS notarization, prepare a `notarytool` keychain profile outside the
-repository. After signing, create the macOS archive and submit that exact ZIP:
-
-```sh
-xcrun notarytool submit release-packages/cheapsynth01-macOS.zip --keychain-profile CheapSynth01 --wait
-```
-
-Check the returned acceptance result. ZIP files cannot themselves be stapled;
-plugin bundles rely on Apple's online notarization ticket. If distributing the
-standalone APP for offline launch, staple its accepted ticket with `xcrun stapler
-staple build-native/out/CheapSynth01.app`, validate the ticket, then recreate and
-verify the archive so its manifest includes the stapled contents. These commands
-are release hooks, not evidence of a completed signed/notarized release. Validate
-real products and installation before publishing a release; those runtime checks
-are currently deferred. These hooks do not create credentials or release tags.
