@@ -11,6 +11,9 @@ including its original name and contents.
 
 ## macOS
 
+Builds after 0.5.3 require Apple Silicon and macOS 11 or later. Run your DAW
+natively on Apple Silicon. Intel Macs and Intel-only plug-in hosts are unsupported.
+
 ### Installer
 
 Open `CheapSynth01-macos.dmg` and double-click `CheapSynth01.pkg`. Choose

@@ -57,8 +57,8 @@ bash scripts/setup-macos-signing.sh /path/to/DeveloperID.p12 TEAMID1234
 | Secret | `APPLE_NOTARY_EMAIL` | Apple account email |
 | Secret | `APPLE_NOTARY_PASSWORD` | Dedicated Apple app-specific password |
 
-Run **macOS signing and notarization candidate** from main. It checks both
-architectures, signs nested code and all four products in a temporary keychain,
+Run **macOS signing and notarization candidate** from main. It checks for arm64-only
+binaries, signs nested code and all four products in a temporary keychain,
 signs the distribution PKG and DMG, requires Apple's Accepted response and
 validates the stapled DMG. The ZIP contains the signed products. Only the DMG
 receives a ticket. Enable `upload_preview` to share both artifacts with anyone
@@ -67,7 +67,7 @@ who can read the repository for three days. Preview runs do not publish releases
 ## Building installers locally
 
 Create the verified platform ZIP below first. On Windows x64 install Inno Setup 6
-(CI pins 6.7.4). On macOS build with `-DIPLUG2_UNIVERSAL=ON` and Xcode. Run the
+(CI pins 6.7.4). On Apple Silicon use Xcode. Run the
 matching command on each platform.
 
 ```sh

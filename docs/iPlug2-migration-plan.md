@@ -1,7 +1,8 @@
 # Native validation status
 
 CheapSynth01 ships standalone, VST3 and CLAP builds on Windows, macOS and
-experimental Linux, plus AUv2 on macOS.
+experimental Linux, plus AUv2 on macOS. Current macOS builds target Apple
+Silicon only. The Intel results below describe the earlier universal build.
 
 ## Recorded checks
 
