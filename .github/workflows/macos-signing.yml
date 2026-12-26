@@ -44,7 +44,7 @@ jobs:
   notarize:
     if: github.repository == 'yasuyuki-baba/cheapsynth01' && github.ref == 'refs/heads/main'
     environment: macos-signing
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     outputs:
       dmg_sha256: ${{ steps.notarize.outputs.dmg_sha256 }}
@@ -91,7 +91,7 @@ jobs:
             test -f "docs/release-notes-$version.md"
           fi
           bash scripts/setup-iplug2.sh
-          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release -DIPLUG2_UNIVERSAL=ON -DIPLUG_DEPLOY_PLUGINS=OFF
+          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release -DIPLUG_DEPLOY_PLUGINS=OFF
           cmake --build build-native --parallel 4
           ctest --test-dir build-native --output-on-failure --no-tests=error
       - name: Sign the installer in a temporary keychain

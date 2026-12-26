@@ -20,6 +20,8 @@ Each phrase uses the factory settings with level matching and no added effects.
 | [macOS](https://github.com/yasuyuki-baba/cheapsynth01/releases/latest/download/cheapsynth01-macOS.zip) | AUv2, VST3, CLAP |
 | [Linux (experimental)](https://github.com/yasuyuki-baba/cheapsynth01/releases/latest/download/cheapsynth01-Linux.zip) | VST3, CLAP |
 
+macOS builds after 0.5.3 require Apple Silicon and macOS 11 or later.
+
 [What’s new in 0.5.3](docs/release-notes-0.5.3.md)
 
 For releases with installers, choose the Windows setup EXE or macOS DMG on

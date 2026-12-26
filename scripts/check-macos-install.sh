@@ -6,7 +6,7 @@ set -euo pipefail
 dmg=$1
 printf '%s  %s\n' "$DMG_SHA256" "$dmg" | shasum -a 256 -c -
 sw_vers
-uname -m
+[[ "$(uname -m)" == arm64 ]]
 work=$(mktemp -d "$RUNNER_TEMP/cheap-install.XXXXXX")
 mount="$work/volume"
 mkdir "$mount"
@@ -35,7 +35,7 @@ for bundle in /Applications/CheapSynth01.app "$plugins/VST3/CheapSynth01.vst3" \
   "$plugins/CLAP/CheapSynth01.clap" "$plugins/Components/CheapSynth01.component"; do
   test -x "$bundle/Contents/MacOS/CheapSynth01"
   codesign --verify --deep --strict --verbose=2 "$bundle"
-  lipo "$bundle/Contents/MacOS/CheapSynth01" -verify_arch arm64 x86_64
+  [[ "$(lipo -archs "$bundle/Contents/MacOS/CheapSynth01")" == arm64 ]]
 done
 hdiutil detach "$mount"
 trap - EXIT

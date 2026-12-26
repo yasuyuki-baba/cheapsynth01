@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15-intel, ubuntu-24.04]
+        os: [windows-latest, macos-15, ubuntu-24.04]
         configuration: ["${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && 'Release' || 'Debug' }}"]
     runs-on: ${{ matrix.os }}
     defaults:
@@ -53,7 +53,7 @@ jobs:
         run: bash scripts/setup-iplug2.sh
       - name: Configure Windows and macOS
         if: runner.os != 'Linux'
-        run: cmake -S . -B build-native ${{ runner.os == 'macOS' && '-DIPLUG2_UNIVERSAL=ON' || '' }} -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DBUILD_PLUGINS=ON -DBUILD_TESTING=ON -DIPLUG_DEPLOY_PLUGINS=OFF
+        run: cmake -S . -B build-native -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DBUILD_PLUGINS=ON -DBUILD_TESTING=ON -DIPLUG_DEPLOY_PLUGINS=OFF
       - name: Configure Linux
         if: runner.os == 'Linux'
         run: cmake --preset linux-native -B build-native -DCMAKE_BUILD_TYPE=${{ matrix.configuration }}

@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
-# std::filesystem is part of the preset/state core and requires macOS 10.15.
 if(CMAKE_HOST_APPLE)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS version")
+    # Set these before compiler detection and override old universal build caches.
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS architecture" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+    set(IPLUG2_UNIVERSAL OFF)
 endif()
 project(CheapSynth01 VERSION 0.5.3 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
@@ -31,8 +33,7 @@ if(BUILD_PLUGINS)
     include("${IPLUG2_DIR}/iPlug2.cmake")
     find_package(iPlug2 REQUIRED)
 endif()
-# Create core targets after SDK platform settings (notably universal macOS
-# architectures) have been initialized, so all linked objects agree.
+# Create core targets after SDK platform settings so all linked objects agree.
 if(BUILD_TESTING)
     enable_testing()
 endif()

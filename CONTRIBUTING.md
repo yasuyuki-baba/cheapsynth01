@@ -47,9 +47,8 @@ The Command Line Tools alone are sufficient for core tests, not the APP build.
 If the active developer directory points to Command Line Tools, set
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in the build environment
 to select an installed Xcode without changing the system-wide selection.
-The deployment target is macOS 10.15 or
-newer because user preset/state paths use `std::filesystem`. Add `-DSTANDALONE_ONLY=ON` for an APP-only
-build. `-DIPLUG2_UNIVERSAL=ON` builds Intel/Apple Silicon binaries on macOS.
+macOS builds target Apple Silicon (arm64) and macOS 11 or later.
+Add `-DSTANDALONE_ONLY=ON` for an APP-only build.
 Products go into `build-native/out`. Installation is disabled by default; set
 `IPLUG_DEPLOY_PLUGINS=ON` only when you intend to install them.
 
@@ -213,7 +212,7 @@ live in `CheapSynth01/tests/`.
 With CMake 3.25+, use the platform presets, for example:
 
 ```sh
-# macOS (universal native products, generated Xcode project)
+# macOS (Apple Silicon, generated Xcode project)
 cmake --preset mac-native
 cmake --build --preset mac-native-release
 ctest --preset mac-native-release

@@ -68,8 +68,7 @@
       "name": "mac-native",
       "inherits": "mac",
       "cacheVariables": {
-        "BUILD_PLUGINS": "ON",
-        "IPLUG2_UNIVERSAL": "ON"
+        "BUILD_PLUGINS": "ON"
       }
     },
     {

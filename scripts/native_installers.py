@@ -71,7 +71,7 @@ def build_macos_installer(payload, destination, version, *, signing=None):
     distribution = ElementTree.Element('installer-gui-script', {'minSpecVersion': '2'})
     ElementTree.SubElement(distribution, 'title').text = f'CheapSynth01 {version}'
     ElementTree.SubElement(distribution, 'options', {
-        'customize': 'allow', 'require-scripts': 'false', 'hostArchitectures': 'arm64,x86_64'})
+        'customize': 'allow', 'require-scripts': 'false', 'hostArchitectures': 'arm64'})
     ElementTree.SubElement(distribution, 'domains', {
         'enable_anywhere': 'false', 'enable_currentUserHome': 'false', 'enable_localSystem': 'true'})
     outline = ElementTree.SubElement(distribution, 'choices-outline')
@@ -83,7 +83,9 @@ def build_macos_installer(payload, destination, version, *, signing=None):
         component.mkdir()
         shutil.copytree(payload / 'out' / name, component / name, symlinks=True)
         executable = component / name / 'Contents/MacOS/CheapSynth01'
-        subprocess.run(['lipo', executable, '-verify_arch', 'arm64', 'x86_64'], check=True)
+        archs = subprocess.check_output(['lipo', '-archs', executable], text=True).split()
+        if archs != ['arm64']:
+            raise ValueError(f'Expected arm64 only for {name}, got {archs}')
         if signing:
             subprocess.run(['codesign', '--verify', '--deep', '--strict', '--verbose=2',
                             component / name], check=True)
