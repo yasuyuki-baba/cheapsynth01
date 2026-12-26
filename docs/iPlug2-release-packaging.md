@@ -18,6 +18,17 @@
    from main with the successful tag CI run ID while its artifacts are retained
    (five days). Verify that the tag still points to the intended commit.
 
+## Rehearsing a release
+
+Push `vX.Y.Z-signing-test` on a main commit matching version X.Y.Z and its
+release notes. This is a public Git tag. CI signs the same version as a normal
+release. The publisher downloads and verifies the packages and checksums,
+then skips GitHub Release creation. A separate disposable Mac verifies the
+stapled ticket, installs all four products, runs auval and loads each plug-in
+in REAPER 7.86. The Mac has read access and receives no signing secrets.
+Inspect both jobs in **Publish release packages**. A successful package check
+alone does not establish host compatibility.
+
 ## Apple credentials and preview
 
 On the Mac holding the certificate backup, authenticate GitHub CLI with

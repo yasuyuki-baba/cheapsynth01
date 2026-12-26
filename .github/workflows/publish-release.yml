@@ -37,6 +37,7 @@ jobs:
       run_id: ${{ steps.source.outputs.run_id }}
       tag: ${{ steps.source.outputs.tag }}
       sha: ${{ steps.source.outputs.sha }}
+      version: ${{ steps.source.outputs.version }}
     steps:
       - name: Verify the tag build and pin its source
         id: source
@@ -52,7 +53,8 @@ jobs:
           ' run.json >/dev/null
           tag=$(jq -er '.head_branch' run.json)
           sha=$(jq -er '.head_sha' run.json)
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-signing-test)?$ ]]
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           # Use a fully qualified tag ref, not a potentially same-named branch.
           tag_sha=$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$tag" --jq '.sha')
@@ -68,8 +70,29 @@ jobs:
       contents: read
     uses: ./.github/workflows/macos-signing.yml
     with:
-      release_tag: ${{ needs.resolve.outputs.tag }}
+      release_tag: v${{ needs.resolve.outputs.version }}
       release_sha: ${{ needs.resolve.outputs.sha }}
+  check-install:
+    if: endsWith(needs.resolve.outputs.tag, '-signing-test')
+    needs: [resolve, sign-macos]
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.sign-macos.outputs.artifact_id }}
+          path: signed
+      - name: Install the notarized DMG and load the plug-ins
+        env:
+          DMG_SHA256: ${{ needs.sign-macos.outputs.dmg_sha256 }}
+        run: bash scripts/check-macos-install.sh signed/CheapSynth01-macos.dmg
+
   publish:
     needs: [resolve, sign-macos]
     runs-on: ubuntu-24.04
@@ -82,6 +105,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ needs.resolve.outputs.run_id }}
       TAG: ${{ needs.resolve.outputs.tag }}
+      VERSION: ${{ needs.resolve.outputs.version }}
       BUILD_SHA: ${{ needs.resolve.outputs.sha }}
       ZIP_SHA256: ${{ needs.sign-macos.outputs.zip_sha256 }}
       DMG_SHA256: ${{ needs.sign-macos.outputs.dmg_sha256 }}
@@ -112,15 +136,18 @@ jobs:
           mkdir packages
           mv Windows/cheapsynth01-Windows.zip Windows/CheapSynth01-windows-setup.exe Linux/cheapsynth01-Linux.zip source/cheapsynth01-source.zip signed/CheapSynth01-macos.dmg signed/cheapsynth01-macOS.zip packages/
           for platform in Windows macOS Linux source; do
-            python3 scripts/release_package.py verify --commit "$BUILD_SHA" --version "${TAG#v}" --platform "$platform" "packages/cheapsynth01-$platform.zip"
+            python3 scripts/release_package.py verify --commit "$BUILD_SHA" --version "${VERSION}" --platform "$platform" "packages/cheapsynth01-$platform.zip"
           done
           test -s packages/CheapSynth01-windows-setup.exe
-          test -s "docs/release-notes-${TAG#v}.md"
+          test -s "docs/release-notes-${VERSION}.md"
           (cd packages && sha256sum *.zip *.exe *.dmg > SHA256SUMS.txt)
+          (cd packages && sha256sum --check SHA256SUMS.txt)
       - name: Publish the verified release
+        if: needs.resolve.outputs.tag == format('v{0}', needs.resolve.outputs.version)
         shell: bash
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$TAG" --jq '.sha')" == "$BUILD_SHA" ]]
+          [[ "$TAG" == "v$VERSION" ]]
           gh release create "$TAG" packages/* --verify-tag --title "CheapSynth01 $TAG" \
-            --notes-file "docs/release-notes-${TAG#v}.md" --generate-notes
+            --notes-file "docs/release-notes-${VERSION}.md" --generate-notes
