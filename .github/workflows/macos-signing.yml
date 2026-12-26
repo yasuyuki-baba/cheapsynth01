@@ -161,6 +161,9 @@ jobs:
           codesign --verify --strict "$work/signing-probe"
           python scripts/sign_products.py --platform macOS --output build-native/out --identity "$application" --execute
           python scripts/release_package.py create --build build-native --platform macOS --output dist/cheapsynth01-macOS.zip
+          # The keychain stays in its private directory. pkgbuild preserves
+          # directory modes, including those of new system plug-in folders.
+          umask 022
           python scripts/native_installers.py --platform macos --output dist --keychain "$keychain" --application "$application" --installer "$installer"
       - name: Notarize, staple, and verify the DMG
         id: notarize
