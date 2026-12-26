@@ -105,14 +105,9 @@ live EG/source/route timelines, full waveform/pitch/Feet ranges, breath controls
 MIDI boundaries and no-heap portable paths are checked. The active regression
 references test current model arithmetic.
 
-Native compilation and ZIP verification do not load a plugin.
-
-Real plugin/DAW/editor/device checks, validators that instantiate products,
-host latency compensation and standalone preferences/device persistence remain
-pending. Whole SDK callback allocation/locking and native control
-thread/gesture/lifecycle behavior are part of that runtime validation. Optional
-signing/notarization hooks are prepared; no credentials, signed release or tags
-are produced by compilation or archive verification.
+The release workflow checks installer contents and verifies signatures on macOS.
+The signing rehearsal also runs host checks on an isolated Mac. See the
+validation record below for tested versions and remaining runtime checks.
 
 See [native validation status](iPlug2-migration-plan.md),
 [DSP design](DSP-design.md), [host integration](iPlug2-host-integration.md)

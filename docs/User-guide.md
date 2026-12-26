@@ -1,10 +1,9 @@
 # Using CheapSynth01
 
 CheapSynth01 plays one note at a time. Launch the standalone application or load
-VST3/CLAP (Windows/macOS) or AUv2 (macOS) on an instrument track in your DAW.
+VST3/CLAP (Windows, macOS or experimental Linux) or AUv2 (macOS) on an instrument track in your DAW.
 For building the current products, see [CONTRIBUTING.md](../CONTRIBUTING.md).
-Native host, editor and device verification is still
-pending; see [native validation status](iPlug2-migration-plan.md).
+See [tested hosts and platforms](iPlug2-migration-plan.md) for validation details.
 
 ## Audio and MIDI Setup
 

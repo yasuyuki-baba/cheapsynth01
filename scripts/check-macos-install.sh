@@ -42,6 +42,11 @@ trap - EXIT
 
 # Refresh the AU registry in this fresh runner account.
 killall -u "$USER" AudioComponentRegistrar 2>/dev/null || true
+for ((attempt=0; attempt<15; attempt++)); do
+  auval -a > "$work/units"
+  if grep -E '^aumu[[:space:]]+CS01[[:space:]]+BABA' "$work/units"; then break; fi
+  sleep 2
+done
 auval -v aumu CS01 BABA
 
 if [[ "${CHECK_REAPER:-false}" != true ]]; then
@@ -58,8 +63,22 @@ ditto "$mount/REAPER.app" "$work/REAPER.app"
 hdiutil detach "$mount"
 trap - EXIT
 
+# Provision the bundled ReWire support before launch to avoid an interactive
+# administrator prompt. Never change an existing installation or user profile.
+config="$HOME/Library/Application Support/REAPER"
+rewire="/Library/Application Support/Propellerhead Software/ReWire"
+[[ ! -e "$config" && ! -e "$rewire" ]]
+sudo install -d -m 755 -o "$USER" "$rewire"
+for name in ReWire.bundle REAPERReWireDev.bundle; do
+  ditto "$work/REAPER.app/Contents/Plugins/$name" "$rewire/$name"
+done
+ln -s "$work/REAPER.app/Contents/Plugins/REAPERReWireDev.bundle" "$rewire/REAPERReWireDev64.plugin"
+
+mkdir -p "$config/Scripts"
+cp "$PWD/scripts/check-reaper.lua" "$config/Scripts/__startup.lua"
+printf '[REAPER]\nrewireslave=0\nuserewire=0\n' > "$config/reaper.ini"
 export CHEAP_TEST_REPORT="$work/report"
-"$work/REAPER.app/Contents/MacOS/REAPER" -newinst -nosplash "$PWD/scripts/check-reaper.lua" &
+"$work/REAPER.app/Contents/MacOS/REAPER" -newinst -nosplash -ignoreerrors &
 host=$!
 trap 'kill "$host" 2>/dev/null || true' EXIT
 for ((attempt=0; attempt<120; attempt++)); do
@@ -69,6 +88,18 @@ for ((attempt=0; attempt<120; attempt++)); do
     exit
   fi
   kill -0 "$host" || break
+  # Only decline device setup. Leave all other dialogs untouched.
+  if ((attempt > 0 && attempt % 10 == 0)); then
+    osascript <<'APPLESCRIPT'
+tell application "System Events" to tell process "REAPER"
+  if exists window 1 then
+    if (value of static texts of window 1 as text) contains "Would you like to select your audio device driver now" then
+      click button "No" of window 1
+    end if
+  end if
+end tell
+APPLESCRIPT
+  fi
   sleep 1
 done
 echo "REAPER did not complete the plug-in check" >&2

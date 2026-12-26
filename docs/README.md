@@ -40,10 +40,6 @@ background live in `hardware/`.
 - [Architecture notes](iPlug2-migration.md)
 - [Native validation status](iPlug2-migration-plan.md)
 
-Actual plugin/DAW, native editor and device verification remains pending.
-Core tests, SDK-interface simulations, compilation and archive checks do not
-replace those runtime checks.
-
 ## Hardware Evidence and Modeling Limits
 
 - [Hardware documentation index](hardware/README.md): circuit audits, source
