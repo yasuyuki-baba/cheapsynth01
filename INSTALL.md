@@ -153,8 +153,7 @@ may need different compatible builds. For AUv2 discovery problems, logging out
 and back in can refresh macOS's Audio Unit registration before another scan.
 Check the DAW's scan or validation log for the specific failure.
 
-Native installation and host validation are still
-pending; see [native validation status](docs/iPlug2-migration-plan.md#remaining-runtime-checks).
+See [tested installers and hosts](docs/iPlug2-migration-plan.md) for platform-specific results.
 For controls, audio/MIDI settings and presets, see the
 [user guide](docs/User-guide.md).
 

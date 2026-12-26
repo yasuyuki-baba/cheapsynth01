@@ -27,7 +27,9 @@ then skips GitHub Release creation. A separate disposable Mac verifies the
 stapled ticket, installs all four products, verifies access as a regular user and runs auval.
 To load all three formats in REAPER 7.86, manually dispatch the publisher
 with the test tag's CI run ID and select `check_reaper` only if you agree to
-the REAPER license for that run.
+the REAPER license for that run. The test provisions the bundled ReWire
+support on a fresh runner and declines audio device setup. It checks discovery,
+instantiation and parameter availability without testing playback.
 The Mac has read access and receives no signing secrets.
 Inspect both jobs in **Publish release packages**. A successful package check
 alone does not establish host compatibility.
