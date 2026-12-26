@@ -24,8 +24,11 @@ Push `vX.Y.Z-signing-test` on a main commit matching version X.Y.Z and its
 release notes. This is a public Git tag. CI signs the same version as a normal
 release. The publisher downloads and verifies the packages and checksums,
 then skips GitHub Release creation. A separate disposable Mac verifies the
-stapled ticket, installs all four products, runs auval and loads each plug-in
-in REAPER 7.86. The Mac has read access and receives no signing secrets.
+stapled ticket, installs all four products, verifies access as a regular user and runs auval.
+To load all three formats in REAPER 7.86, manually dispatch the publisher
+with the test tag's CI run ID and select `check_reaper` only if you agree to
+the REAPER license for that run.
+The Mac has read access and receives no signing secrets.
 Inspect both jobs in **Publish release packages**. A successful package check
 alone does not establish host compatibility.
 
@@ -99,7 +102,7 @@ content. It also records product/platform/version, full project revision and
 SDK/dependency commits. Archives reject duplicate/unlisted/missing files, unsafe
 paths, escaping symlinks, modified file modes and mismatched release identity.
 Hashes detect corruption; they are not signatures. Signing/notarization is not
-performed by this packager. Real plugin/host validation is currently deferred.
+performed by this packager. See [host validation results](iPlug2-migration-plan.md).
 
 The source ZIP includes tracked project files, iPlug2 and its fetched plugin SDKs,
 TinyXML2 and test-only Google Test. Git metadata and build products are excluded.

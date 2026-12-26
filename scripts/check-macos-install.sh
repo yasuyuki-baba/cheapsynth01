@@ -16,7 +16,7 @@ hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
 trap 'hdiutil detach "$mount"' EXIT
 pkg="$mount/CheapSynth01.pkg"
 pkgutil --check-signature "$pkg"
-installer -showChoicesXML -pkg "$pkg" -target / > "$work/choices.plist"
+installer -showChoiceChangesXML -pkg "$pkg" -target / > "$work/choices.plist"
 python3 - "$work/choices.plist" "$work/select.plist" <<'PY'
 import plistlib
 import sys
@@ -33,6 +33,7 @@ sudo installer -pkg "$pkg" -target / -applyChoiceChangesXML "$work/select.plist"
 plugins=/Library/Audio/Plug-Ins
 for bundle in /Applications/CheapSynth01.app "$plugins/VST3/CheapSynth01.vst3" \
   "$plugins/CLAP/CheapSynth01.clap" "$plugins/Components/CheapSynth01.component"; do
+  test -x "$bundle/Contents/MacOS/CheapSynth01"
   codesign --verify --deep --strict --verbose=2 "$bundle"
   lipo "$bundle/Contents/MacOS/CheapSynth01" -verify_arch arm64 x86_64
 done
@@ -43,10 +44,15 @@ trap - EXIT
 killall -u "$USER" AudioComponentRegistrar 2>/dev/null || true
 auval -v aumu CS01 BABA
 
+if [[ "${CHECK_REAPER:-false}" != true ]]; then
+  echo "REAPER check requires explicit consent on a manual rehearsal."
+  exit 0
+fi
+
 # REAPER 7.86 universal, hash from the Homebrew reaper cask.
 curl -fsSL --retry 3 https://dlcf.reaper.fm/7.x/reaper786_universal.dmg -o "$work/reaper.dmg"
 printf '%s  %s\n' 259f140eccd919b57d1faf5b2851a35ca077dd9993ca7cc5eb28d6d57b777866 "$work/reaper.dmg" | shasum -a 256 -c -
-hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$work/reaper.dmg"
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$work/reaper.dmg" <<< Y
 trap 'hdiutil detach "$mount"' EXIT
 ditto "$mount/REAPER.app" "$work/REAPER.app"
 hdiutil detach "$mount"

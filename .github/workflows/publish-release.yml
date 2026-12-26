@@ -10,6 +10,10 @@ on:
         description: 'Successful tag build run ID'
         required: true
         type: string
+      check_reaper:
+        description: 'I agree to the REAPER 7.86 EULA for this rehearsal on a disposable runner'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -97,6 +101,7 @@ jobs:
           path: signed
       - name: Install the notarized DMG and load the plug-ins
         env:
+          CHECK_REAPER: ${{ github.event_name == 'workflow_dispatch' && inputs.check_reaper }}
           DMG_SHA256: ${{ needs.sign-macos.outputs.dmg_sha256 }}
         run: bash scripts/check-macos-install.sh signed/CheapSynth01-macos.dmg
 
