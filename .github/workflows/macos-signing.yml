@@ -16,6 +16,15 @@ on:
       release_sha:
         required: true
         type: string
+    secrets:
+      APPLE_SIGNING_P12_BASE64:
+        required: true
+      APPLE_SIGNING_P12_PASSWORD:
+        required: true
+      APPLE_NOTARY_EMAIL:
+        required: true
+      APPLE_NOTARY_PASSWORD:
+        required: true
     outputs:
       dmg_sha256:
         value: ${{ jobs.notarize.outputs.dmg_sha256 }}
@@ -53,6 +62,14 @@ jobs:
           [[ "$GITHUB_EVENT_NAME" == workflow_run || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - name: Check signing environment before building
+        env:
+          READY: ${{ secrets.APPLE_SIGNING_P12_BASE64 != '' && secrets.APPLE_SIGNING_P12_PASSWORD != '' && secrets.APPLE_NOTARY_EMAIL != '' && secrets.APPLE_NOTARY_PASSWORD != '' && vars.APPLE_TEAM_ID != '' }}
+        run: |
+          if [[ "$READY" != true ]]; then
+            echo "::error::Check macos-signing credentials and the caller's secret mappings"
+            exit 1
+          fi
       - name: Checkout the approved source commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
