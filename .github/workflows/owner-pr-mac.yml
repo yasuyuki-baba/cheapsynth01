@@ -1,0 +1,170 @@
+name: Owner PR macOS routing
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  route:
+    if: >-
+      vars.MAC_PR_ROUTER_ENABLED == 'true' &&
+      github.actor == 'yasuyuki-baba' &&
+      github.triggering_actor == 'yasuyuki-baba' &&
+      github.event.pull_request.user.login == 'yasuyuki-baba' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    environment: mac-pr-bridge
+    timeout-minutes: 29
+    outputs:
+      destination: ${{ steps.bridge.outputs.destination }}
+    steps:
+      - id: bridge
+        name: Check Mac availability and delegate exact PR head
+        shell: bash
+        env:
+          BRIDGE_TOKEN: ${{ secrets.MAC_PR_BRIDGE_TOKEN }}
+          BRIDGE_REPO: ${{ vars.MAC_PR_DISPATCH_REPOSITORY }}
+          PROJECT: cheapsynth01
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, time, urllib.request, urllib.error
+          
+          project, pr, sha = (os.environ[k] for k in ("PROJECT", "PR", "HEAD_SHA"))
+          if project not in ("synth1x", "cheapsynth01") or not re.fullmatch(r"[1-9][0-9]*", pr) or not re.fullmatch(r"[a-f0-9]{40}", sha):
+              sys.exit("Invalid PR build request.")
+          token = os.environ.get("BRIDGE_TOKEN")
+          bridge_repo = os.environ.get("BRIDGE_REPO", "")
+          base = "https://api.github.com/repos/" + bridge_repo
+          
+          def api(path, payload=None):
+              request = urllib.request.Request(base + path,
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                           "Content-Type": "application/json", "X-GitHub-Api-Version": "2026-03-10"})
+              with urllib.request.urlopen(request, timeout=10) as response:
+                  return json.loads(response.read() or b"null")
+          
+          def result(where, reason):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  print("destination=" + where, file=out)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+                  print(reason, file=out)
+          
+          def main():
+              if not token or not re.fullmatch(r"yasuyuki-baba/[A-Za-z0-9_.-]+", bridge_repo):
+                  result("hosted", "Mac routing is not configured. Using GitHub-hosted.")
+                  return
+              labels = {"self-hosted", "macOS", "ARM64", "babab-mac-build"}
+              try:
+                  runners = api("/actions/runners?per_page=100")["runners"]
+              except (OSError, ValueError, KeyError):
+                  result("hosted", "Could not check the private runner. Using GitHub-hosted.")
+                  return
+              if not any(r["name"] == "babab-mac" and r["status"] == "online" and not r["busy"]
+                         and labels <= {l["name"] for l in r["labels"]} for r in runners):
+                  result("hosted", "Personal Mac is offline or busy. Using GitHub-hosted.")
+                  return
+              try:
+                  dispatch = api("/actions/workflows/mac-build.yml/dispatches", {
+                      "ref": "main", "inputs": {"task": project, "revision": "pr:" + pr,
+                      "expected_sha": sha, "runner": "local"}})
+                  run_id = int(dispatch["workflow_run_id"])
+              except urllib.error.HTTPError as exc:
+                  if exc.code in (401, 403, 404, 422, 429):
+                      result("hosted", "GitHub refused the private dispatch. Using GitHub-hosted.")
+                      return
+                  sys.exit("Private dispatch outcome uncertain; not starting a second build.")
+              except (OSError, ValueError, TypeError, KeyError):
+                  sys.exit("Private dispatch outcome uncertain; not starting a second build.")
+              path = f"/actions/runs/{run_id}"
+              print("Private Mac build dispatched.", flush=True)
+              start_deadline = time.monotonic() + 75
+              finish_deadline = time.monotonic() + 25 * 60
+              cancel_requested = False
+              while time.monotonic() < finish_deadline:
+                  run = api(path)
+                  if run["status"] == "completed":
+                      if cancel_requested and run["conclusion"] == "cancelled":
+                          result("hosted", "The Mac did not start in time. Private run cancelled; using GitHub-hosted.")
+                          return
+                      if run["conclusion"] == "success":
+                          result("local", f"Built PR head `{sha}` on the personal Mac.")
+                          return
+                      sys.exit("The Mac run did not succeed: " + str(run["conclusion"]))
+                  if not cancel_requested and time.monotonic() > start_deadline and run["status"] in ("queued", "pending", "waiting", "requested"):
+                      jobs = api(path + "/jobs").get("jobs", [])
+                      if not any(j["name"] == "mac" and j["status"] in ("in_progress", "completed") for j in jobs):
+                          api(path + "/cancel", {})
+                          cancel_requested = True
+                          finish_deadline = min(finish_deadline, time.monotonic() + 45)
+                  time.sleep(5)
+              sys.exit("Private run has not resolved; refusing to duplicate an active build.")
+          
+          main()
+          PY
+
+  hosted:
+    needs: route
+    if: needs.route.outputs.destination == 'hosted'
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the owner PR on a fresh hosted runner
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Build and test without signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/pr-venv"
+          source "$RUNNER_TEMP/pr-venv/bin/activate"
+          bash scripts/setup-iplug2.sh
+          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release -DBUILD_PLUGINS=ON -DBUILD_TESTING=ON -DIPLUG_DEPLOY_PLUGINS=OFF
+          cmake --build build-native --config Release --parallel 2
+          ctest --test-dir build-native -C Release --output-on-failure --no-tests=error
+          cmake -S modules/iPlug2/Tests/IGraphicsMacResize -B build-au-resize -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-au-resize --target IGraphicsMacResize --parallel 2
+          ctest --test-dir build-au-resize --output-on-failure --no-tests=error
+
+  report:
+    if: always() && !cancelled() && needs.route.result != 'skipped'
+    needs: [route, hosted]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Report macOS result on the exact PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ROUTE_RESULT: ${{ needs.route.result }}
+          DESTINATION: ${{ needs.route.outputs.destination }}
+          HOSTED_RESULT: ${{ needs.hosted.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          state=failure
+          reason="Mac build did not pass"
+          if [[ "$ROUTE_RESULT:$DESTINATION" == success:local ]]; then
+            state=success
+            reason="Passed on the personal Mac"
+          elif [[ "$ROUTE_RESULT:$DESTINATION:$HOSTED_RESULT" == success:hosted:success ]]; then
+            state=success
+            reason="Passed on GitHub-hosted macOS"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -X POST \
+            -f state="$state" -f context="macOS / owner PR" -f description="$reason" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
