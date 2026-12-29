@@ -83,12 +83,14 @@ jobs:
           path: |
             build-native/test-results.xml
             build-native/test-output.log
+          retention-days: ${{ github.ref_type == 'tag' && github.retention_days || 3 }}
       - name: Upload native products
         uses: actions/upload-artifact@v7
         with:
           name: cheapsynth01-iplug2-${{ runner.os }}-${{ matrix.configuration }}
           path: build-native/out/
           if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && github.retention_days || 3 }}
       - name: Package and verify native products without loading plugins
         run: python scripts/release_package.py create --build build-native --platform "${RUNNER_OS}" --output "release-packages/cheapsynth01-${RUNNER_OS}.zip"
       - name: Install pinned Inno Setup
@@ -143,7 +145,8 @@ jobs:
           name: cheapsynth01-${{ runner.os }}-packages
           path: release-packages/
           if-no-files-found: error
-          retention-days: 5
+          # Keep tag packages available for publication retries alongside the source ZIP.
+          retention-days: ${{ github.ref_type == 'tag' && 5 || 3 }}
   source-package:
     needs: build-test
     if: github.ref_type == 'tag'
