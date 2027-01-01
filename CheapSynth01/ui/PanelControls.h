@@ -21,12 +21,19 @@ inline IText text(float size = 11.f) {
 
 class BrandMark final : public IControl {
    public:
-    explicit BrandMark(IRECT bounds) : IControl(bounds) {
-        SetIgnoreMouse(true);
+    BrandMark(IRECT bounds, IActionFunction showAbout) : IControl(bounds, std::move(showAbout)) {
+        SetTooltip("About CheapSynth01");
+    }
+    void OnMouseDown(float, float, const IMouseMod& mod) override {
+        if (mod.L)
+            SetDirty(true);
     }
     void Draw(IGraphics& g) override {
+        drawAt(g, mRECT);
+    }
+    static void drawAt(IGraphics& g, const IRECT& bounds) {
         // Outline lettering retains the product name, with round joins and upright strokes.
-        const float scale = (mRECT.W() - 12.f) / 212.f;
+        const float scale = (bounds.W() - 12.f) / 212.f;
         struct Outline {
             std::vector<std::pair<float, float>> points;
             bool closed;
@@ -39,8 +46,8 @@ class BrandMark final : public IControl {
                           bool closed = false) {
             Outline outline{{}, closed, striped};
             for (const auto& [x, y] : points)
-                outline.points.emplace_back(mRECT.L + 5.f + (offset + x) * scale,
-                                            mRECT.T + 7.f + y * .85f);
+                outline.points.emplace_back(bounds.L + 5.f + (offset + x) * scale,
+                                            bounds.T + 7.f + y * .85f);
             outlines.push_back(std::move(outline));
         };
         for (char letter : std::string("CheapSynth01")) {
@@ -138,11 +145,11 @@ class BrandMark final : public IControl {
             }
         }
         // Fine horizontal cuts through the filled Synth letters echo the hardware's S.
-        for (float y = mRECT.T + 10.f; y < mRECT.T + 37.f; y += 4.f)
-            g.FillRect(handle, IRECT(mRECT.L + 5.f + 88.5f * scale, y,
-                                     mRECT.L + 5.f + 178.f * scale, y + .8f));
+        for (float y = bounds.T + 10.f; y < bounds.T + 37.f; y += 4.f)
+            g.FillRect(handle, IRECT(bounds.L + 5.f + 88.5f * scale, y,
+                                     bounds.L + 5.f + 178.f * scale, y + .8f));
         g.DrawText(text(8), "MICRO MONOPHONIC SYNTHESIZER",
-                   IRECT(mRECT.L, mRECT.T + 38.f, mRECT.R, mRECT.B));
+                   IRECT(bounds.L, bounds.T + 38.f, bounds.R, bounds.B));
     }
 };
 

@@ -3,6 +3,7 @@
 #include "IVMeterControl.h"
 #include "ui/PanelControls.h"
 #include <cmath>
+#include <functional>
 #include <string>
 
 namespace cs01::ui {
@@ -19,8 +20,8 @@ class OutputMeterControl final : public IVPeakAvgMeterControl<1> {
 
 class EditorMenuControl final : public IVButtonControl {
    public:
-    EditorMenuControl(IRECT bounds, const IVStyle& style, std::string about)
-        : IVButtonControl(bounds, nullptr, "Menu", style), about(std::move(about)) {
+    EditorMenuControl(IRECT bounds, const IVStyle& style, std::function<void()> showAbout)
+        : IVButtonControl(bounds, nullptr, "Menu", style), showAbout(std::move(showAbout)) {
         SetTooltip("Display scale, help, and version information.");
     }
     void OnMouseDown(float, float, const IMouseMod&) override {
@@ -57,13 +58,13 @@ class EditorMenuControl final : public IVButtonControl {
                     "https://github.com/yasuyuki-baba/cheapsynth01/blob/main/docs/User-guide.md");
                 break;
             case 2:
-                GetUI()->OpenURL("https://github.com/yasuyuki-baba/cheapsynth01");
+                GetUI()->OpenURL("https://yasuyuki-baba.github.io/cheapsynth01/");
                 break;
             case 3:
                 GetUI()->OpenURL("https://github.com/yasuyuki-baba/cheapsynth01/issues");
                 break;
             case 4:
-                GetUI()->ShowMessageBox(about.c_str(), "About CheapSynth01", EMsgBoxType::kMB_OK);
+                showAbout();
                 break;
             default:
                 break;
@@ -71,7 +72,7 @@ class EditorMenuControl final : public IVButtonControl {
     }
 
    private:
-    std::string about;
+    std::function<void()> showAbout;
     IPopupMenu menu;
 };
 }  // namespace cs01::ui

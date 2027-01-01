@@ -5,7 +5,9 @@
 #include "ui/PanelControls.h"
 #include "ui/OwnedKeyboardControl.h"
 #include "ui/EditorUtilities.h"
+#include "ui/AboutPanel.h"
 #include "IBubbleControl.h"
+#include "ITextEntryControl.h"
 #include "KeyboardFocus.h"
 #include "IVNumberBoxControl.h"
 #endif
@@ -110,7 +112,8 @@ void CheapSynth01::layoutEditor(IGraphics* g) {
         g->AttachControl(control);
     };
     // Original 1240x400 panel: header at y=20, common sound columns at y=82.
-    g->AttachControl(new BrandMark(IRECT(20, 16, 205, 64)));
+    g->AttachControl(
+        new BrandMark(IRECT(20, 16, 205, 64), [this](IControl*) { OnHostRequestingAboutBox(); }));
     g->AttachControl(new IPanelControl(IRECT(226, 20, 786, 64), background));
     g->AttachControl(
         new ITextControl(IRECT(265, 20, 525, 35), "MEMORY / FACTORY / READ ONLY", text(10)),
@@ -204,10 +207,7 @@ void CheapSynth01::layoutEditor(IGraphics* g) {
         },
         DeletePreset);
     g->AttachControl(new EditorMenuControl(IRECT(792, 28, 856, 56), style,
-                                           std::string("CheapSynth01 ") + PLUG_VERSION_STR + "\n" +
-                                               (GetAPI() == kAPIAPP ? "Standalone" : GetAPIStr()) +
-                                               "\n\n" + PLUG_COPYRIGHT_STR +
-                                               "\nBuilt with iPlug2."));
+                                           [this]() { OnHostRequestingAboutBox(); }));
     button(IRECT(866, 28, 972, 56), "Import XML", [this](IControl*) {
         GetUI()->PromptForFile(
             dialogFile, dialogPath, EFileAction::Open, "xml",
@@ -310,7 +310,13 @@ void CheapSynth01::layoutEditor(IGraphics* g) {
                                                 style.WithColor(kFG, cyan)),
                      Scope)
         ->Hide(true);
-    g->SetKeyHandlerFunc([this, g](const IKeyPress& key, bool up) {
+    auto* about = new babab::AboutPanel(
+        g->GetBounds(), {PLUG_NAME, "cheapsynth01", "Roboto-Regular", cyan}, BrandMark::drawAt);
+    g->AttachControl(about, About);
+    g->SetKeyHandlerFunc([this, g, about](const IKeyPress& key, bool up) {
+        // Keyboard input can also reach this handler with the pointer outside the panel.
+        if (!about->IsHidden())
+            return up || about->OnKeyDown(0, 0, key);
         if (!monitorEnabled.load() || g->GetControlInTextEntry() ||
             !keyboardHasFocus(g->GetWindow())) {
             releasePcNotes();
@@ -326,6 +332,19 @@ void CheapSynth01::layoutEditor(IGraphics* g) {
     monitorEnabled.store(false);
     updateProgramLabel();
     updateFilterControls();
+}
+
+bool CheapSynth01::OnHostRequestingAboutBox() {
+    auto* g = GetUI();
+    auto* panel = g ? static_cast<babab::AboutPanel*>(g->GetControlWithTag(About)) : nullptr;
+    if (!panel)
+        return false;
+    // A native standalone menu command can arrive during text entry or a held note.
+    if (auto* entry = g->GetTextEntryControl(); entry && entry->EditInProgress())
+        entry->DismissEdit();
+    releaseEditorNotes();
+    panel->Open();
+    return true;
 }
 #if defined AU_API
 void CheapSynth01::OnParentWindowResize(int width, int height) {
