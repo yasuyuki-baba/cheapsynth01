@@ -35,6 +35,7 @@ class CheapSynth01 final : public cs01::PluginAPI {
 #if IPLUG_EDITOR
     void OnUIOpen() override;
     void OnUIClose() override;
+    bool OnHostRequestingAboutBox() override;
 #if defined AU_API
     void OnParentWindowResize(int width, int height) override;
 #endif
@@ -53,7 +54,8 @@ class CheapSynth01 final : public cs01::PluginAPI {
         ResonanceHighLabel,
         OutputMeter,
         SavePreset,
-        ProgramTypeLabel
+        ProgramTypeLabel,
+        About
     };
     void syncParameters(bool notifyHost = false);
     void syncHostProgramIndex();

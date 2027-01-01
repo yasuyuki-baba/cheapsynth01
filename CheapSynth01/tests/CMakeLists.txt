@@ -58,8 +58,9 @@ if(BUILD_PLUGINS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_definitions(CheapSynth01LinuxStartupTests PRIVATE
             CS01_APP_PATH="$<TARGET_FILE:CheapSynth01-app>")
         add_dependencies(CheapSynth01LinuxStartupTests CheapSynth01-app)
+        # Keep the X server alive between short-lived editor instances in this suite.
         add_test(NAME CheapSynth01.LinuxStartup
-            COMMAND "${XVFB_RUN_EXECUTABLE}" -a -s "-screen 0 1600x900x24"
+            COMMAND "${XVFB_RUN_EXECUTABLE}" -a -s "-noreset -screen 0 1600x900x24"
                 $<TARGET_FILE:CheapSynth01LinuxStartupTests>)
         set_tests_properties(CheapSynth01.LinuxStartup PROPERTIES
             TIMEOUT 180 LABELS "regression;integration;linux;startup")

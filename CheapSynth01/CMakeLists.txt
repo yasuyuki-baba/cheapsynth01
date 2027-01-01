@@ -18,12 +18,16 @@ if(STANDALONE_ONLY)
 elseif(NOT IPLUG2_CLAP_SUPPORTED)
     message(FATAL_ERROR "CLAP SDK missing. Run bash scripts/setup-iplug2.sh")
 endif()
+include(resources/about/AboutAssets.cmake)
+set_source_files_properties(CheapSynth01_UI.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/about")
 iplug_add_plugin(CheapSynth01
     SOURCES
         CheapSynth01.cpp
         CheapSynth01.h
         CheapSynth01_UI.cpp
         KeyboardFocus.cpp
+        ui/AboutPanel.h
         ui/PanelControls.h
         ui/OwnedKeyboardControl.h
         ui/EditorUtilities.h

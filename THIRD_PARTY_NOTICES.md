@@ -15,3 +15,7 @@
 - **Plugin SDKs and iPlug2 dependencies**: follow the individual licenses in the
   fetched VST3/CLAP SDKs and iPlug2 dependency tree. They are independent of the
   project's GPLv3 license.
+- **About artwork**: each plug-in embeds its own format logo. The marks remain
+  the property of their respective owners. VST is a registered trademark of
+  Steinberg Media Technologies GmbH. The Audio Units logo is a trademark of
+  Apple Computer, Inc.

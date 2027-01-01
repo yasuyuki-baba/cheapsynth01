@@ -235,6 +235,14 @@ within the same 75–200% range. A container with a different aspect ratio may
 leave unused space. Reopening the editor keeps the display scale and starts
 with the keyboard/monitor closed. This setting affects the editor only.
 
-The menu also opens the user guide, project website and issue tracker in your
-browser. **About CheapSynth01** shows the product version and active format
-(standalone, VST3, CLAP or AU), plus the copyright and iPlug2 framework credit.
+The menu also opens the user guide, product website and issue tracker in your
+browser.
+
+Click the **CheapSynth01** logo or choose **Menu > About CheapSynth01** to see
+the version, active format and credits. Each plug-in shows its own format logo.
+The standalone app shows **Standalone**. The **Product website** and **GitHub**
+buttons open in your browser.
+
+Opening About releases notes played with the mouse or computer keyboard. External
+MIDI keeps working. Press Escape, click the close button or click outside the
+panel to return to the editor.

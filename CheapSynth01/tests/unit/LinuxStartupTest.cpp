@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -114,15 +116,28 @@ class LinuxStartupTest : public ::testing::Test {
         return found;
     }
 
-    void expectStartupAndClose() {
-        Window editor = None;
+    template <typename Predicate>
+    bool waitFor(Predicate predicate) {
         const auto deadline = std::chrono::steady_clock::now() + 10s;
         while (std::chrono::steady_clock::now() < deadline && !collectExit()) {
-            editor = editorWindow();
-            if (editor != None)
-                break;
+            if (predicate())
+                return true;
             std::this_thread::sleep_for(20ms);
         }
+        return false;
+    }
+
+    Window waitForEditor() {
+        Window editor = None;
+        waitFor([&] {
+            editor = editorWindow();
+            return editor != None;
+        });
+        return editor;
+    }
+
+    void expectStartupAndClose() {
+        const Window editor = waitForEditor();
         ASSERT_NE(editor, None) << readFile(root / "stderr.log");
         XEvent event{};
         event.xclient.type = ClientMessage;
@@ -164,6 +179,62 @@ class LinuxStartupTest : public ::testing::Test {
     pid_t child = -1;
     int status = 0;
 };
+
+TEST_F(LinuxStartupTest, AboutCapturesInputUntilDismissed) {
+    start(std::nullopt);
+    const Window editor = waitForEditor();
+    ASSERT_NE(editor, None) << readFile(root / "stderr.log");
+    // Address the embedded editor directly so the native menu bar height doesn't matter.
+    int x, y;
+    Window panel = None;
+    XWindowAttributes attributes{};
+    ASSERT_TRUE(waitFor([&] {
+        return XTranslateCoordinates(display, editor, editor, 80, 100, &x, &y, &panel) &&
+               panel != None && XGetWindowAttributes(display, panel, &attributes) &&
+               attributes.map_state == IsViewable && attributes.height == 400;
+    }));
+    auto click = [&](int left, int top) {
+        XEvent event{};
+        event.xbutton.window = panel;
+        event.xbutton.button = Button1;
+        event.xbutton.x = left;
+        event.xbutton.y = top;
+        for (int type : {ButtonPress, ButtonRelease}) {
+            event.type = type;
+            ASSERT_TRUE(XSendEvent(display, panel, False, NoEventMask, &event));
+        }
+        XFlush(display);
+    };
+    // Compare the untouched left margin before and after dimming, independent of theme.
+    auto margin = [&](int top) {
+        XImage* sample = XGetImage(display, panel, 5, top, 1, 1, AllPlanes, ZPixmap);
+        if (!sample) {
+            ADD_FAILURE() << "Cannot read editor pixel";
+            return 0ul;
+        }
+        const auto pixel = XGetPixel(sample, 0, 0);
+        XDestroyImage(sample);
+        return pixel;
+    };
+    ASSERT_TRUE(waitFor([&] { return margin(40) != margin(250); }));
+    const auto idle = margin(250);
+    click(80, 36);  // Product logo
+    ASSERT_TRUE(waitFor([&] { return margin(250) != idle; }));
+    click(1100, 40);  // Outside click over Keyboard + Monitor must only dismiss About.
+    ASSERT_TRUE(waitFor([&] { return margin(250) == idle; }));
+    ASSERT_TRUE(XGetWindowAttributes(display, panel, &attributes));
+    EXPECT_EQ(attributes.height, 400);
+    click(80, 36);
+    ASSERT_TRUE(waitFor([&] { return margin(250) != idle; }));
+    XEvent escape{};
+    escape.xkey.type = KeyPress;
+    escape.xkey.window = panel;
+    escape.xkey.keycode = XKeysymToKeycode(display, XK_Escape);
+    ASSERT_TRUE(XSendEvent(display, panel, False, NoEventMask, &escape));
+    XFlush(display);
+    ASSERT_TRUE(waitFor([&] { return margin(250) == idle; }));
+    expectStartupAndClose();
+}
 
 TEST_F(LinuxStartupTest, CreatesMissingXdgAncestorsWithPrivatePermissions) {
     const auto base = root / "missing" / "nested" / "config";
